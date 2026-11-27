@@ -1,144 +1,89 @@
 <div align="center">
 
-<img src="assets/images/icon.png" alt="FlClash" width="88">
+<img src="assets/images/icon.png" alt="NIClash" width="96">
 
-# FlClash
+# NIClash
 
-A multi-platform proxy client based on ClashMeta. Simple to use, open source and ad-free.
+基于 Clash.Meta (mihomo) 内核打造的 **iOS 26 Liquid Glass（液态玻璃）** 质感代理客户端，开源、简洁、无广告。
 
-**English** · [简体中文](README_zh_CN.md)
+**简体中文** · [English](README_en.md)
 
-[![Release](https://img.shields.io/github/v/release/chen08209/FlClash?style=flat-square&label=release)](https://github.com/chen08209/FlClash/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/chen08209/FlClash/total?style=flat-square&logo=github)](https://github.com/chen08209/FlClash/releases)
-[![License](https://img.shields.io/github/license/chen08209/FlClash?style=flat-square)](LICENSE)
-[![Telegram](https://img.shields.io/badge/Telegram-channel-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/FlClash)
+[![Release](https://img.shields.io/github/v/release/CanNian777/NIClash?style=flat-square&label=release&color=007AFF)](https://github.com/CanNian777/NIClash/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/CanNian777/NIClash/total?style=flat-square&logo=github)](https://github.com/CanNian777/NIClash/releases)
+[![License](https://img.shields.io/github/license/CanNian777/NIClash?style=flat-square)](LICENSE)
 
-[Website](https://chen08209.github.io/FlClash) · [Download](#download) · [Changelog](CHANGELOG.md) · [Build from source](#build-from-source)
+[下载安装](#下载安装) · [更新日志](CHANGELOG.md) · [使用说明](#使用说明) · [源码构建](#源码构建)
 
 </div>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="snapshots/preview-dark.png">
-    <img alt="FlClash dashboard on a MacBook and a phone" src="snapshots/preview.png" width="92%">
-  </picture>
-</p>
+---
 
-## Features
+## 核心特性
 
-- **One app for Android, Windows, macOS and Linux**, with x64 and ARM64 builds on the desktop.
-- **mihomo (Clash.Meta) core** with rule routing, proxy groups, latency tests, system proxy and TUN mode.
-- **Profiles** from a subscription link or a file, with a built-in editor, override scripts, and custom rules,
-  proxies and proxy groups.
-- **Live views** of connections, requests, DNS queries and logs.
-- **Material You design with Apple-style interaction**: dynamic color, light and dark themes, continuous corners,
-  sheets that snap between heights, and layouts that adapt from phones to desktops.
-- **Backup and restore** through WebDAV or a local file.
-- **Platform touches**: a Quick Settings tile, per-app proxy and Android TV support on Android; a tray menu and
-  global hotkeys on the desktop.
-- **Open source and ad-free**, licensed under GPL-3.0.
+- **iOS 26 Liquid Glass 设计语言**：采用连续超椭圆圆角、多层通透液态玻璃卡片、环境光晕背景、圆形液态玻璃电源球、发光胶囊进度条与极简分段模式切换器，兼顾深浅双色主题。
+- **mihomo (Clash.Meta) 内核**：完整支持规则 / 全局 / 直连模式切换、策略组与节点测速、分应用代理、规则覆写与脚本扩展。
+- **可自定义首页仪表盘**：默认呈现主控状态、出站模式、实时网速与当前配置 4 张核心卡片，可在「编辑仪表盘」中自由拖拽排序或增删卡片（代理组、VPN、连接统计、内存等），普通页与编辑页 100% 同步。
+- **订阅与配置管理**：支持链接导入、二维码扫描、本地文件、自定义配置、`niclash://`（并兼容 `clash://`、`clashmeta://`、`flclash://`）一键唤起导入。
+- **实时观测与诊断**：内置实时连接、请求与 DNS 查询记录、日志过滤与导出，以及 WebDAV / 本地备份恢复。
+- **应用内自动检查更新**：直连本仓库 [GitHub Releases](https://github.com/CanNian777/NIClash/releases)，自动校验 SHA-256 并在应用内一键下载安装。
+- **完全开源无广告**：基于 GPL-3.0 协议发布，不收集、不上传任何订阅链接、节点配置或流量日志。
 
-## Download
+## 下载安装
 
-Get the latest build from [GitHub Releases](https://github.com/chen08209/FlClash/releases/latest), or open the
-[website](https://chen08209.github.io/FlClash#download), which picks the right file for your device.
+前往 [GitHub Releases](https://github.com/CanNian777/NIClash/releases/latest) 下载最新正式版安装包：
 
-| Platform | Packages | Notes |
+| 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Android | APK for `arm64` (arm64-v8a), `armv7` (armeabi-v7a) and `amd64` (x86_64) | Most phones use `arm64`. Also on the F-Droid repository below. |
-| Windows 10 and later | Installer (`.exe`) or portable `.zip`, for x64 and ARM64 | Pick ARM64 on Snapdragon and other ARM laptops. |
-| macOS 12 and later | DMG for Apple Silicon and Intel | Also on Homebrew. |
-| Linux | `.deb`, `.rpm` and AppImage, for x64 and ARM64 | See the tray note below. |
+| Android (`arm64-v8a`) | `NIClash-<version>-android-arm64.apk` | 适用于绝大多数现代安卓手机和平板 |
+| SHA-256 校验 | `NIClash-<version>-SHA256SUMS` | 用于验证安装包完整性 |
 
-<p>
-  <a href="https://chen08209.github.io/FlClash-fdroid-repo/repo?fingerprint=789D6D32668712EF7672F9E58DEEB15FBD6DCEEC5AE7A4371EA72F2AAE8A12FD"><img alt="Get it on F-Droid" src="snapshots/get-it-on-fdroid.svg" height="56"></a>
-  <a href="https://github.com/chen08209/FlClash/releases/latest"><img alt="Get it on GitHub" src="snapshots/get-it-on-github.svg" height="56"></a>
-</p>
+已安装 NIClash 的设备，可在应用内前往 **「工具 → 关于 → 检查更新」** 直接在线升级。
 
-**Homebrew**
+## 使用说明
 
-```bash
-brew tap chen08209/tap
-brew install --cask flclash
-```
+### 通过协议链接一键导入订阅
 
-**macOS first launch**
-
-The app is not notarized, so macOS refuses to open it the first time. After dragging it to Applications, run
-`xattr -dr com.apple.quarantine /Applications/FlClash*.app`, or choose Open Anyway under System Settings > Privacy &
-Security. Later updates install from inside the app.
-
-**Linux tray icon**
-
-The tray icon is a StatusNotifierItem. KDE Plasma, XFCE and most panels show it as is; GNOME needs the
-AppIndicator and KStatusNotifierItem Support extension.
-
-**Unattended desktop**
-
-FlClash starts the core only after the disclaimer is accepted. Where nobody can click it, such as a container, set
-`FLCLASH_ACCEPT_DISCLAIMER=1` in the app's environment to accept it on first launch.
-
-## Usage
-
-**Import a profile from a link.** Opening a link in this form imports the subscription into FlClash. The `clashmeta://`
-and `flclash://` schemes work the same way.
+浏览器或第三方订阅页面打开如下格式的链接，即可直接唤起 NIClash 导入配置（同时兼容 `clash://`、`clashmeta://`、`flclash://`）：
 
 ```text
-clash://install-config?url=<URL-encoded subscription link>
+niclash://install-config?url=<经过 URL 编码的订阅链接>
 ```
 
-**Automate on Android.** Tasker, MacroDroid and similar apps can start, stop or toggle the proxy by starting an
-activity with one of these actions:
+### Android 自动化控制
+
+可通过 Tasker、MacroDroid 或 `adb` 发送以下 Action 启动、停止或切换代理：
 
 ```text
-com.follow.clash.action.START
-com.follow.clash.action.STOP
-com.follow.clash.action.TOGGLE
+io.niclash.proxy.action.START
+io.niclash.proxy.action.STOP
+io.niclash.proxy.action.TOGGLE
 ```
 
-From a computer, the same works over adb:
+示例（通过 `adb` 切换代理开关）：
 
 ```bash
-adb shell am start -a com.follow.clash.action.TOGGLE
+adb shell am start -a io.niclash.proxy.action.TOGGLE
 ```
 
-## Build from source
+## 源码构建
 
-You need [Flutter](https://docs.flutter.dev/get-started/install) 3.50 (release builds use 3.50.1),
-[Go](https://go.dev/dl/) 1.27 and [Rust](https://rustup.rs/) installed through rustup. Each platform builds on its own
-host, except Android, which builds anywhere.
+构建环境要求：[Flutter](https://docs.flutter.dev/get-started/install) `3.50.1`、[Go](https://go.dev/dl/) `1.27+`、[Rust](https://rustup.rs/)（含 `aarch64-linux-android` target）、JDK `17` 以及 Android SDK / NDK（Windows 下另需安装 LLVM 并配置 `LIBCLANG_PATH`）。
 
 ```bash
-git clone --recursive https://github.com/chen08209/FlClash.git
-cd FlClash
+git clone https://github.com/CanNian777/NIClash.git
+cd NIClash
 flutter pub get
-dart run tool/package.dart android   # or windows, macos, linux
+flutter build apk --release --target-platform android-arm64 --dart-define=APP_ENV=stable
 ```
 
-Packages land in `dist/`. The Go core and the Rust libraries are compiled as part of the Flutter build.
+构建过程中会自动交叉编译 Go mihomo 核心（`libclash.so`）与 Rust 原生库（`librust_api.so`）。
 
-| Platform | Also needed |
-| --- | --- |
-| Android | Android SDK with the NDK. Add `--arch arm64` to build a single ABI. |
-| Windows | GCC (MinGW-w64) for the core and [Inno Setup](https://jrsoftware.org/isinfo.php) 6 for the installer. |
-| macOS | Xcode and Node.js. The script installs `appdmg` through npm. |
-| Linux | Debian or Ubuntu. The script installs the build packages with apt and downloads `appimagetool`. |
+## 问题反馈
 
-Run `dart run tool/package.dart --help` for the remaining options, such as `--targets` to build only some package formats or `--dry-run` to list the files a run would write.
+如遇到软件缺陷或有功能建议，请直接前往 [GitHub Issues](https://github.com/CanNian777/NIClash/issues) 提交反馈。
 
-## Support
+## 开源协议与致谢
 
-Starring the repository is the easiest way to support the project. Questions and announcements go to the
-[Telegram channel](https://t.me/FlClash); bugs and feature requests go to
-[GitHub Issues](https://github.com/chen08209/FlClash/issues).
-
-<a href="https://star-history.com/#chen08209/FlClash&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=chen08209/FlClash&type=Date&theme=dark">
-    <img alt="Star history" src="https://api.star-history.com/svg?repos=chen08209/FlClash&type=Date" width="640">
-  </picture>
-</a>
-
-## License
-
-FlClash is released under the [GPL-3.0 license](LICENSE).
+- NIClash 采用 [GPL-3.0](LICENSE) 开源协议发布。
+- 本项目基于 [mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) 内核及开源项目 [FlClash](https://github.com/chen08209/FlClash) 进行界面重构与功能定制。
+- 本软件仅作为本地网络代理工具使用，不提供任何代理服务器、节点或订阅服务。
