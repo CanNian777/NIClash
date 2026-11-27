@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart';
 
 /// Soft fluid entrance transition played once when the root Flutter UI first
 /// mounts after the native splash screen hands off.
+///
+/// The widget tree stays structurally stable once the animation settles at 1.0
+/// so [child] is never unmounted or re-initialized mid-startup.
 class LaunchReveal extends StatefulWidget {
   const LaunchReveal({
     super.key,
@@ -32,17 +35,6 @@ class _LaunchRevealState extends State<LaunchReveal>
   ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
   var _started = false;
-  var _completed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted && !_completed) {
-        setState(() => _completed = true);
-      }
-    });
-  }
 
   @override
   void didChangeDependencies() {
@@ -50,7 +42,6 @@ class _LaunchRevealState extends State<LaunchReveal>
     if (_started) return;
     _started = true;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _completed = true;
       _controller.value = 1.0;
     } else {
       _controller.forward();
@@ -65,9 +56,6 @@ class _LaunchRevealState extends State<LaunchReveal>
 
   @override
   Widget build(BuildContext context) {
-    if (_completed) {
-      return widget.child;
-    }
     return FadeTransition(
       opacity: _opacity,
       child: ScaleTransition(scale: _scale, child: widget.child),

@@ -1,17 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:width="240dp"
-    android:height="240dp"
+    android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="240"
     android:viewportHeight="240"
     tools:ignore="VectorRaster">
-  <path
-      android:pathData="M48.1,80.89L168.44,11.41A23.16,23.16 0,0 1,191.6,51.53L71.26,121.01A23.16,23.16 0,0 1,48.1,80.89Z"
-      android:fillColor="#6665E9"/>
-  <path
-      android:pathData="M78.98,134.37L139.16,99.63A23.16,23.16 0,0 1,162.32,139.75L102.14,174.49A23.16,23.16 0,0 1,78.98,134.37Z"
-      android:fillColor="#317DE9"/>
-  <path
-      android:pathData="M98.28,207.92A23.16,23.16 0,1 1,144.6,207.92A23.16,23.16 0,1 1,98.28,207.92Z"
-      android:fillColor="#5AAFEB"/>
+    <!-- NIClash monochrome cat-ear badge with cutout 'N' for status bar & notifications -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M120,58 C142,58 158,46 178,30 C190,20 205,28 206,46 C208,72 212,102 212,130 C212,184 172,216 120,216 C68,216 28,184 28,130 C28,102 32,72 34,46 C35,28 50,20 62,30 C82,46 98,58 120,58 Z M72,167 L72,105 A11,11 0 0 1 90.06,96.57 L146,143.44 L146,105 A11,11 0 0 1 168,105 L168,167 A11,11 0 0 1 149.94,175.43 L94,128.56 L94,167 A11,11 0 0 1 72,167 Z" />
 </vector>

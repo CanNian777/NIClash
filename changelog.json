@@ -2,6 +2,39 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.7",
+      "tag": "v1.0.7",
+      "date": "2026-11-28",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "statusbar-notification-icons",
+              "scope": "android",
+              "text": "Replace Android status bar, notification, Quick Settings tile, and monochrome icons with the new NIClash badge and full-color notification avatar"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "global-mode-core-confirm-ui",
+              "scope": "setup",
+              "text": "Update UI mode only after Core confirms both GLOBAL selection and updateConfig, and separate unloaded proxy groups from explicit DIRECT selection"
+            },
+            {
+              "id": "launch-reveal-keep-mounted",
+              "scope": "ui",
+              "text": "Keep LaunchReveal widget tree stable after animation settles so the home page is never unmounted or re-initialized"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.6",
       "tag": "v1.0.6",
       "date": "2026-11-28",

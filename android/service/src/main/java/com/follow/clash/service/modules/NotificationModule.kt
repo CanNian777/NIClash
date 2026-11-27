@@ -4,6 +4,7 @@ import android.app.Notification.FOREGROUND_SERVICE_IMMEDIATE
 import android.app.Service
 import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
@@ -88,6 +89,12 @@ internal class NotificationModule(
     private fun isScreenOn() =
         service.getSystemService<PowerManager>()?.isInteractive ?: true
 
+    private val notificationLargeIcon by lazy {
+        runCatching {
+            BitmapFactory.decodeResource(service.resources, R.drawable.ic_notification_avatar)
+        }.getOrNull()
+    }
+
     private val notificationBuilder: NotificationCompat.Builder by lazy {
         val intent = Intent().setComponent(Components.mainActivity)
 
@@ -96,7 +103,9 @@ internal class NotificationModule(
             GlobalState.NOTIFICATION_CHANNEL,
         ).apply {
             setSmallIcon(R.drawable.ic_service)
-            setContentTitle("FlClash")
+            notificationLargeIcon?.let(::setLargeIcon)
+            setColor(0xFF2EA7F2.toInt())
+            setContentTitle("NIClash")
             setContentIntent(intent.toPendingIntent)
             setPriority(NotificationCompat.PRIORITY_LOW)
             setCategory(NotificationCompat.CATEGORY_SERVICE)
