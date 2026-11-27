@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/release_asset.dart';
+import 'package:fl_clash/common/release_version.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -562,4 +563,28 @@ native-code: 'arm64-v8a'
       );
     });
   });
+
+  test(
+    'new Android releases must exceed previously published build numbers',
+    () {
+      const next = ReleaseVersion(1, 0, 7);
+      expect(
+        () => verifyAndroidUpgradeVersion(next, 2026112801, const []),
+        throwsA(isA<PackageError>()),
+      );
+      expect(
+        () => verifyAndroidUpgradeVersion(next, 2026114902, const []),
+        returnsNormally,
+      );
+      const earlier = [(version: next, code: 2026114905)];
+      expect(
+        () => verifyAndroidUpgradeVersion(
+          const ReleaseVersion(1, 0, 8),
+          2026114905,
+          earlier,
+        ),
+        throwsA(isA<PackageError>()),
+      );
+    },
+  );
 }

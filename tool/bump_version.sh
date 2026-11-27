@@ -10,7 +10,7 @@ usage() {
 Usage: tool/bump_version.sh [major|minor|all]
 
 major  Bump app version patch: 0.8.94 -> 0.8.95
-minor  Bump build number: YYYYMMDDNN, NN is today's build count from 01 to 99 (default)
+minor  Increment the build number, with today's YYYYMMDD01 as a floor (default)
 all    Bump both app version patch and build number
 EOF
 }
@@ -38,18 +38,11 @@ fi
 
 if [[ "$mode" == "minor" || "$mode" == "all" ]]; then
   today="$(date +%Y%m%d)"
-  build_date="${build_number:0:8}"
-  build_count="${build_number:8:2}"
-  if [[ "$build_date" == "$today" ]]; then
-    count=$((10#$build_count + 1))
-    if ((count > 99)); then
-      echo "Build count for $today exceeds 99" >&2
-      exit 1
-    fi
-  else
-    count=1
+  calendar_floor="${today}01"
+  build_number=$((10#$build_number + 1))
+  if ((build_number < 10#$calendar_floor)); then
+    build_number="$calendar_floor"
   fi
-  build_number="$today$(printf '%02d' "$count")"
 fi
 
 new_version="$app_version+$build_number"

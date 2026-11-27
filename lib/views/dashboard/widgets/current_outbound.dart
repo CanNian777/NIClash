@@ -140,7 +140,9 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                                   color: Color.lerp(
                                     colors.tone,
                                     Color.alphaBlend(
-                                      colorScheme.primary.withValues(alpha: 0.1),
+                                      colorScheme.primary.withValues(
+                                        alpha: 0.1,
+                                      ),
                                       colors.card,
                                     ),
                                     progress.clamp(0, 1),
@@ -610,7 +612,11 @@ class _CountryBadgeState extends State<_CountryBadge>
                   final flag? => EmojiText(
                     flag,
                     maxLines: 1,
-                    style: TextStyle(fontSize: size * 0.5, height: 1.0),
+                    style: AppTextStyle.custom(
+                      context,
+                      size: size * 0.5,
+                      leading: size * 0.5,
+                    ),
                   ),
                   null => Text(
                     trimmed.toUpperCase(),

@@ -158,7 +158,9 @@ void main() {
       ),
     );
     registerFallbackValue(const SetupBase(path: '', overlay: ''));
-    registerFallbackValue(const ChangeProxyParams(groupName: '', proxyName: ''));
+    registerFallbackValue(
+      const ChangeProxyParams(groupName: '', proxyName: ''),
+    );
     registerFallbackValue(
       const UpdateParams(
         tun: Tun(),
@@ -1176,20 +1178,34 @@ void main() {
       expect(scoped.read(currentProfileProvider)?.currentGroupName, 'Manual');
     });
 
-    test('global mode also selects the global group', () {
+    test('confirmed global mode also selects the global group', () async {
       final profile = Profile.normal(
         label: 'p',
       ).copyWith(id: 1, currentGroupName: 'Manual');
+      final core = _MockCoreHandlerInterface();
+      when(() => core.updateConfig(any())).thenAnswer((_) async {});
       final scoped = ProviderContainer(
         overrides: [
           profilesProvider.overrideWith(() => TestProfiles([profile])),
           currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
           setupActionProvider.overrideWith(TestSetupAction.new),
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+          coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
+          groupsProvider.overrideWithValue(const [
+            Group(
+              type: GroupType.Selector,
+              name: 'GLOBAL',
+              now: 'NodeA',
+              all: [Proxy(name: 'NodeA', type: 'Shadowsocks')],
+            ),
+          ]),
         ],
       );
       addTearDown(scoped.dispose);
+      scoped.listen(patchClashConfigProvider, (_, _) {});
 
       scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+      await pumpEventQueue();
 
       expect(scoped.read(patchClashConfigProvider).mode, Mode.global);
       expect(
@@ -2418,6 +2434,121 @@ void main() {
   });
 
   group('changeMode global selection', () {
+    ProviderContainer modeContainer(
+      CoreHandlerInterface core,
+      List<Group> groups, {
+      String? savedGlobal,
+    }) {
+      final profile = Profile.normal(
+        label: 'mode test',
+      ).copyWith(selectedMap: {'GLOBAL': ?savedGlobal});
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+          groupsProvider.overrideWithValue(groups),
+        ],
+      );
+      globalState.container = scoped;
+      scoped.listen(patchClashConfigProvider, (_, _) {});
+      scoped.listen(profilesProvider, (_, _) {});
+      scoped.listen(currentProfileIdProvider, (_, _) {});
+      addTearDown(scoped.dispose);
+      return scoped;
+    }
+
+    const globalWithNode = [
+      Group(
+        name: 'GLOBAL',
+        type: GroupType.Selector,
+        now: 'DIRECT',
+        all: [
+          Proxy(name: 'DIRECT', type: 'Direct'),
+          Proxy(name: 'NodeA', type: 'Shadowsocks'),
+        ],
+      ),
+    ];
+
+    test(
+      'does not enter global mode until proxy groups are available',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final scoped = modeContainer(core, const []);
+
+        scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+        await pumpEventQueue();
+
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+        verifyNever(() => core.updateConfig(any()));
+      },
+    );
+
+    test('keeps a manually selected DIRECT outbound in global mode', () async {
+      final core = _MockCoreHandlerInterface();
+      when(() => core.updateConfig(any())).thenAnswer((_) async {});
+      final scoped = modeContainer(core, globalWithNode, savedGlobal: 'DIRECT');
+
+      scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+      await pumpEventQueue();
+
+      expect(scoped.read(patchClashConfigProvider).mode, Mode.global);
+      verifyNever(() => core.changeProxy(any()));
+    });
+
+    test(
+      'a rejected mode update leaves the old mode and can be retried',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        when(
+          () => core.changeProxy(any()),
+        ).thenAnswer((_) async => const ChangeProxyResult(changed: true));
+        when(() => core.updateConfig(any())).thenThrow(StateError('rejected'));
+        final scoped = modeContainer(core, globalWithNode);
+        final setup = scoped.read(setupActionProvider.notifier);
+
+        setup.changeMode(Mode.global);
+        await pumpEventQueue();
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+
+        when(() => core.updateConfig(any())).thenAnswer((_) async {});
+        setup.changeMode(Mode.global);
+        await pumpEventQueue();
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.global);
+      },
+    );
+
+    test(
+      'returning to rule restores it after a dispatched global write',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final globalGate = Completer<void>();
+        final sent = <Mode>[];
+        when(
+          () => core.changeProxy(any()),
+        ).thenAnswer((_) async => const ChangeProxyResult(changed: true));
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final mode =
+              (invocation.positionalArguments.single as UpdateParams).mode;
+          sent.add(mode);
+          if (mode == Mode.global) await globalGate.future;
+        });
+        final scoped = modeContainer(core, globalWithNode);
+        final setup = scoped.read(setupActionProvider.notifier);
+
+        setup.changeMode(Mode.global);
+        await pumpEventQueue();
+        expect(sent, [Mode.global]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+        setup.changeMode(Mode.rule);
+        globalGate.complete();
+        await pumpEventQueue();
+
+        expect(sent, [Mode.global, Mode.rule]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+      },
+    );
     test(
       'selects the initial GLOBAL outbound before switching Core to global mode',
       () async {
@@ -2963,10 +3094,7 @@ void main() {
 
         expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
         expect(updatedModes, isEmpty);
-        expect(
-          scoped.read(selectedMapProvider)[GroupName.GLOBAL.name],
-          isNull,
-        );
+        expect(scoped.read(selectedMapProvider)[GroupName.GLOBAL.name], isNull);
       },
     );
 
@@ -3089,10 +3217,7 @@ void main() {
 
         expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
         expect(updatedModes, isEmpty);
-        expect(
-          scoped.read(selectedMapProvider)[GroupName.GLOBAL.name],
-          isNull,
-        );
+        expect(scoped.read(selectedMapProvider)[GroupName.GLOBAL.name], isNull);
       },
     );
   });
