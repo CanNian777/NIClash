@@ -2911,5 +2911,189 @@ void main() {
         );
       },
     );
+
+    test(
+      'keeps the previously confirmed mode when Core rejects GLOBAL outbound selection',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final updatedModes = <Mode>[];
+        when(() => core.changeProxy(any())).thenAnswer(
+          (_) async => const ChangeProxyResult(
+            changed: false,
+            message: 'proxy not found',
+          ),
+        );
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          updatedModes.add(params.mode);
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'RejectGlobal');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'DIRECT',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+        await pumpEventQueue();
+
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+        expect(updatedModes, isEmpty);
+        expect(
+          scoped.read(selectedMapProvider)[GroupName.GLOBAL.name],
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'keeps concurrent config updates on the confirmed mode until GLOBAL selection succeeds',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final gate = Completer<ChangeProxyResult>();
+        final pushedConfigs = <({bool allowLan, Mode mode})>[];
+        when(() => core.changeProxy(any())).thenAnswer((_) => gate.future);
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          pushedConfigs.add((allowLan: params.allowLan, mode: params.mode));
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'ConcurrentAllowLan');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'DIRECT',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        final setup = scoped.read(setupActionProvider.notifier);
+        setup.changeMode(Mode.global);
+        await Future<void>.delayed(Duration.zero);
+
+        // Toggle allowLan and trigger a normal config push before changeProxy
+        // resolves: Core must still receive the confirmed rule mode, not global.
+        scoped
+            .read(patchClashConfigProvider.notifier)
+            .update((state) => state.copyWith(allowLan: true));
+        await setup.updateConfig();
+
+        expect(pushedConfigs, [(allowLan: true, mode: Mode.rule)]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+
+        gate.complete(const ChangeProxyResult(changed: true));
+        await pumpEventQueue();
+
+        expect(pushedConfigs, [
+          (allowLan: true, mode: Mode.rule),
+          (allowLan: true, mode: Mode.global),
+        ]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.global);
+      },
+    );
+
+    test(
+      'cancels an in-flight global switch when the user taps back to rule mode',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final gate = Completer<ChangeProxyResult>();
+        final updatedModes = <Mode>[];
+        when(() => core.changeProxy(any())).thenAnswer((_) => gate.future);
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          updatedModes.add(params.mode);
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'CancelGlobal');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'DIRECT',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        final setup = scoped.read(setupActionProvider.notifier);
+        setup.changeMode(Mode.global);
+        await Future<void>.delayed(Duration.zero);
+
+        setup.changeMode(Mode.rule);
+        gate.complete(const ChangeProxyResult(changed: true));
+        await pumpEventQueue();
+
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+        expect(updatedModes, isEmpty);
+        expect(
+          scoped.read(selectedMapProvider)[GroupName.GLOBAL.name],
+          isNull,
+        );
+      },
+    );
   });
 }

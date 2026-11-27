@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:archive/archive_io.dart';
 import 'package:fl_clash/common/release_asset.dart';
+import 'package:path/path.dart' as p;
 
 import 'context.dart';
 import 'steps.dart';
@@ -74,6 +75,79 @@ void verifyApkAbis(String apkPath, ReleaseArch arch) {
   }
 }
 
+typedef ApkVersionInfo = ({String versionName, int versionCode});
+
+ApkVersionInfo parseAapt2BadgingVersion(String output) {
+  final packageLine = output
+      .split('\n')
+      .map((line) => line.trim())
+      .firstWhere(
+        (line) => line.startsWith('package:'),
+        orElse: () =>
+            throw const PackageError('aapt2 output missing package line'),
+      );
+  final codeMatch = RegExp(r"versionCode='(\d+)'").firstMatch(packageLine);
+  final nameMatch = RegExp(r"versionName='([^']+)'").firstMatch(packageLine);
+  if (codeMatch == null || nameMatch == null) {
+    throw PackageError('unable to parse APK version metadata: $packageLine');
+  }
+  return (
+    versionName: nameMatch.group(1)!,
+    versionCode: int.parse(codeMatch.group(1)!),
+  );
+}
+
+String? _locateAapt2() {
+  final executable = Platform.isWindows ? 'aapt2.exe' : 'aapt2';
+  final sdkRoot =
+      Platform.environment['ANDROID_HOME'] ??
+      Platform.environment['ANDROID_SDK_ROOT'];
+  if (sdkRoot != null && sdkRoot.isNotEmpty) {
+    final buildTools = Directory(p.join(sdkRoot, 'build-tools'));
+    if (buildTools.existsSync()) {
+      final versions = buildTools.listSync().whereType<Directory>().toList()
+        ..sort((a, b) => p.basename(b.path).compareTo(p.basename(a.path)));
+      for (final dir in versions) {
+        final candidate = File(p.join(dir.path, executable));
+        if (candidate.existsSync()) {
+          return candidate.path;
+        }
+      }
+    }
+  }
+  return executable;
+}
+
+/// Ensures the final APK's `versionName` and `versionCode` match the source
+/// build metadata so release builds never ship with an unexpected or regressed
+/// Android versionCode.
+void verifyApkVersion(
+  String apkPath, {
+  required String expectedVersionName,
+  required int expectedVersionCode,
+  String? aapt2Path,
+}) {
+  final binary = aapt2Path ?? _locateAapt2();
+  if (binary == null) {
+    throw const PackageError('aapt2 not found to verify APK version metadata');
+  }
+  final result = Process.runSync(binary, ['dump', 'badging', apkPath]);
+  if (result.exitCode != 0) {
+    throw PackageError(
+      'aapt2 dump badging failed for $apkPath: ${result.stderr}',
+    );
+  }
+  final parsed = parseAapt2BadgingVersion(result.stdout as String);
+  if (parsed.versionName != expectedVersionName ||
+      parsed.versionCode != expectedVersionCode) {
+    throw PackageError(
+      '$apkPath has versionName=${parsed.versionName}, '
+      'versionCode=${parsed.versionCode}; expected '
+      'versionName=$expectedVersionName, versionCode=$expectedVersionCode',
+    );
+  }
+}
+
 TargetPlan planApk(PackageContext context, List<ReleaseArch> arches) {
   final artifacts = [
     for (final arch in arches)
@@ -81,16 +155,25 @@ TargetPlan planApk(PackageContext context, List<ReleaseArch> arches) {
   ];
   return TargetPlan(
     steps: [
-      Task('copy and verify ${arches.map(flutterApkName).join(', ')} from '
-          '$apkOutputPath into ${context.outputDirectory}', () async {
-        for (final (index, arch) in arches.indexed) {
-          final destination = context.outputPath(artifacts[index].name);
-          File(
-            context.path('$apkOutputPath/${flutterApkName(arch)}'),
-          ).copySync(destination);
-          verifyApkAbis(destination, arch);
-        }
-      }),
+      Task(
+        'copy and verify ${arches.map(flutterApkName).join(', ')} from '
+        '$apkOutputPath into ${context.outputDirectory}',
+        () async {
+          final expectedVersionCode = int.parse(context.buildNumber);
+          for (final (index, arch) in arches.indexed) {
+            final destination = context.outputPath(artifacts[index].name);
+            File(
+              context.path('$apkOutputPath/${flutterApkName(arch)}'),
+            ).copySync(destination);
+            verifyApkAbis(destination, arch);
+            verifyApkVersion(
+              destination,
+              expectedVersionName: context.buildName,
+              expectedVersionCode: expectedVersionCode,
+            );
+          }
+        },
+      ),
     ],
     artifacts: artifacts,
   );

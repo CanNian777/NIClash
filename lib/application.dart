@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rust_api/rust_api.dart' show NetworkState;
 
 import 'pages/pages.dart';
+import 'widgets/launch_reveal.dart';
 
 Widget buildManagerStack({
   required bool isDesktop,
@@ -191,7 +192,7 @@ class ApplicationState extends ConsumerState<Application> {
           floatingKeyboard: app?.floatingKeyboard,
           onGenerateRoute: (settings) => HomeRoute(
             settings: settings,
-            builder: (_) => KeyboardInsetHold(child: child!),
+            builder: (_) => KeyboardInsetHold(child: LaunchReveal(child: child!)),
           ),
         );
         final desktopWindow = window;

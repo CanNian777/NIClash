@@ -2,6 +2,39 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.6",
+      "tag": "v1.0.6",
+      "date": "2026-11-28",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "new-app-icon-and-splash",
+              "scope": "ui",
+              "text": "Replace app icon with the new NIClash avatar and refine native Android SplashScreen exit plus Flutter launch reveal animations"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "global-mode-confirmed-only",
+              "scope": "setup",
+              "text": "Commit global mode only after the Core confirms a live GLOBAL outbound so rejected selections or concurrent config updates never activate global mode early"
+            },
+            {
+              "id": "android-versioncode-alignment",
+              "scope": "package",
+              "text": "Align split-per-abi APK versionCode strictly with pubspec.yaml (2026114901 > 2026114802) and verify final APK version metadata before release"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.5",
       "tag": "v1.0.5",
       "date": "2026-11-28",

@@ -540,4 +540,26 @@ hooks:
       );
     });
   });
+
+  group('parseAapt2BadgingVersion', () {
+    test('extracts versionName and versionCode from aapt2 output', () {
+      const badging = '''
+package: name='io.niclash.proxy' versionCode='2026114901' versionName='1.0.6' compileSdkVersion='37'
+sdkVersion:'24'
+native-code: 'arm64-v8a'
+''';
+
+      expect(parseAapt2BadgingVersion(badging), (
+        versionName: '1.0.6',
+        versionCode: 2026114901,
+      ));
+    });
+
+    test('throws PackageError when package metadata is missing', () {
+      expect(
+        () => parseAapt2BadgingVersion("native-code: 'arm64-v8a'\n"),
+        throwsA(isA<PackageError>()),
+      );
+    });
+  });
 }

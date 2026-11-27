@@ -17,7 +17,6 @@ Glyph _glyphOf(Mode mode) => switch (mode) {
 };
 
 void _changeMode(WidgetRef ref, Mode mode) {
-  if (ref.read(patchClashConfigProvider).mode == mode) return;
   ref.read(setupActionProvider.notifier).changeMode(mode);
 }
 

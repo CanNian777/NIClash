@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="shortcut_background">#6666FB</color>
-    <color name="splash_bg_light">#F4F7FC</color>
-    <color name="splash_bg_dark">#0A0F1A</color>
+    <color name="splash_bg_light">#F2F8FF</color>
+    <color name="splash_bg_dark">#09111F</color>
 </resources>
