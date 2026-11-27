@@ -32,15 +32,27 @@ class _LaunchRevealState extends State<LaunchReveal>
   ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
   var _started = false;
+  var _completed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted && !_completed) {
+        setState(() => _completed = true);
+      }
+    });
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _started = true;
+      _completed = true;
       _controller.value = 1.0;
-    } else if (!_started) {
-      _started = true;
+    } else {
       _controller.forward();
     }
   }
@@ -53,6 +65,9 @@ class _LaunchRevealState extends State<LaunchReveal>
 
   @override
   Widget build(BuildContext context) {
+    if (_completed) {
+      return widget.child;
+    }
     return FadeTransition(
       opacity: _opacity,
       child: ScaleTransition(scale: _scale, child: widget.child),

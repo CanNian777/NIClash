@@ -174,10 +174,10 @@ void main() {
     );
     expect(tester.getSize(buttonOf(Mode.rule)).height, 64 - 8 * 2);
 
-    await tester.tap(buttonOf(Mode.direct));
+    await tester.tap(buttonOf(Mode.global));
     await tester.pumpAndSettle();
 
-    expect(container.read(patchClashConfigProvider).mode, Mode.direct);
+    expect(container.read(patchClashConfigProvider).mode, Mode.global);
   });
 
   testWidgets('large text on a narrow phone still fits', (tester) async {

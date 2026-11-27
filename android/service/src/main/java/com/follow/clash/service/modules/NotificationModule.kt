@@ -16,7 +16,7 @@ import com.follow.clash.common.quickIntent
 import com.follow.clash.common.receiveBroadcastFlow
 import com.follow.clash.common.startForeground
 import com.follow.clash.common.toPendingIntent
-import com.follow.clash.common.R as CommonR
+import com.follow.clash.service.R
 import com.follow.clash.service.ServiceConfig
 import com.follow.clash.service.SpeedTextReader
 import com.follow.clash.service.models.NotificationParams
@@ -95,8 +95,8 @@ internal class NotificationModule(
             service,
             GlobalState.NOTIFICATION_CHANNEL,
         ).apply {
-            setSmallIcon(CommonR.drawable.ic_niclash_status)
-            setContentTitle(service.getString(CommonR.string.app_name))
+            setSmallIcon(R.drawable.ic_service)
+            setContentTitle("FlClash")
             setContentIntent(intent.toPendingIntent)
             setPriority(NotificationCompat.PRIORITY_LOW)
             setCategory(NotificationCompat.CATEGORY_SERVICE)

@@ -1,7 +1,4 @@
-import 'package:fl_clash/core/controller.dart';
-import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/widgets/outbound_mode.dart';
@@ -15,35 +12,14 @@ import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 import '../../helpers/host_scaffold.dart';
 
-class _ConfirmingCore extends Fake implements CoreHandlerInterface {
-  @override
-  Future<void> updateConfig(UpdateParams params) async {}
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ProviderContainer container;
 
   setUp(() {
-    final profile = Profile.normal(label: 'Focus test');
     container = ProviderContainer(
-      overrides: [
-        profilesProvider.overrideWith(() => TestProfiles([profile])),
-        currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
-        coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
-        coreHandlerProvider.overrideWithValue(
-          CoreController.scoped(_ConfirmingCore()),
-        ),
-        groupsProvider.overrideWithValue(const [
-          Group(
-            type: GroupType.Selector,
-            name: 'GLOBAL',
-            now: 'NodeA',
-            all: [Proxy(name: 'NodeA', type: 'Shadowsocks')],
-          ),
-        ]),
-      ],
+      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
     );
     globalState.container = container;
     container.read(viewSizeProvider.notifier).value = const Size(1200, 1000);

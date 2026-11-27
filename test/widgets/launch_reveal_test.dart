@@ -3,9 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('keeps the same child element when the animation settles', (
-    tester,
-  ) async {
+  testWidgets('animates smoothly and settles to plain child', (tester) async {
     await tester.pumpWidget(
       const Directionality(
         textDirection: TextDirection.ltr,
@@ -13,16 +11,14 @@ void main() {
       ),
     );
 
-    final child = finderElement(tester);
-    expect(
-      tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value,
-      0,
-    );
+    expect(find.byType(FadeTransition), findsOneWidget);
+    expect(find.byType(ScaleTransition), findsOneWidget);
 
     await tester.pumpAndSettle();
 
-    expect(finderElement(tester), same(child));
-    expectShown(tester);
+    expect(find.text('NIClash'), findsOneWidget);
+    expect(find.byType(FadeTransition), findsNothing);
+    expect(find.byType(ScaleTransition), findsNothing);
   });
 
   testWidgets('skips animation immediately when animations are disabled', (
@@ -38,20 +34,8 @@ void main() {
       ),
     );
 
-    expectShown(tester);
+    expect(find.text('NIClash'), findsOneWidget);
+    expect(find.byType(FadeTransition), findsNothing);
+    expect(find.byType(ScaleTransition), findsNothing);
   });
-}
-
-Element finderElement(WidgetTester tester) =>
-    tester.element(find.text('NIClash'));
-
-void expectShown(WidgetTester tester) {
-  expect(
-    tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value,
-    1,
-  );
-  expect(
-    tester.widget<ScaleTransition>(find.byType(ScaleTransition)).scale.value,
-    1,
-  );
 }

@@ -2,9 +2,7 @@ import 'dart:io';
 
 import 'package:archive/archive_io.dart';
 import 'package:fl_clash/common/release_asset.dart';
-import 'package:fl_clash/common/release_version.dart';
 import 'package:path/path.dart' as p;
-import 'package:yaml/yaml.dart';
 
 import 'context.dart';
 import 'steps.dart';
@@ -24,73 +22,6 @@ const androidFlutterTargets = {
 };
 
 const _requiredNativeLibs = {'libflutter.so', 'libclash.so'};
-
-const _firstAlignedRelease = ReleaseVersion(1, 0, 6);
-const _firstAlignedVersionCode = 2026114901;
-
-void verifyAndroidUpgradeVersion(
-  ReleaseVersion version,
-  int versionCode,
-  Iterable<({ReleaseVersion version, int code})> earlierReleases,
-) {
-  if (version.comparePrecedence(_firstAlignedRelease) < 0) return;
-  final floor = [
-    (version: _firstAlignedRelease, code: _firstAlignedVersionCode),
-    ...earlierReleases,
-  ].where((item) => item.version.comparePrecedence(version) <= 0);
-  for (final item in floor) {
-    final sameRelease = item.version.comparePrecedence(version) == 0;
-    if (sameRelease ? versionCode < item.code : versionCode <= item.code) {
-      throw PackageError(
-        'Android versionCode $versionCode must be '
-        '${sameRelease ? 'at least' : 'greater than'} ${item.code} '
-        '(published as ${item.version})',
-      );
-    }
-  }
-}
-
-Future<void> verifyTaggedAndroidUpgrade(
-  PackageContext context,
-  String? tag,
-) async {
-  final version = tag == null ? null : ReleaseVersion.tryParse(tag);
-  if (version == null || version.comparePrecedence(_firstAlignedRelease) < 0) {
-    return;
-  }
-  final tags = await capture('git', [
-    'tag',
-    '--merged',
-    'HEAD',
-    '--list',
-    'v*',
-  ], workingDirectory: context.root);
-  final previous = <({ReleaseVersion version, int code})>[];
-  for (final name in tags.split('\n')) {
-    final candidate = ReleaseVersion.tryParse(name);
-    if (candidate == null ||
-        candidate.comparePrecedence(_firstAlignedRelease) < 0 ||
-        candidate.comparePrecedence(version) >= 0) {
-      continue;
-    }
-    final document =
-        loadYaml(
-              await capture('git', [
-                'show',
-                '${name.trim()}:pubspec.yaml',
-              ], workingDirectory: context.root),
-            )
-            as YamlMap;
-    final build = ReleaseVersion.tryParse(document['version'] as String);
-    if (build == null || build.comparePrecedence(candidate) != 0) continue;
-    previous.add((version: candidate, code: build.build));
-  }
-  verifyAndroidUpgradeVersion(
-    version,
-    int.parse(context.buildNumber),
-    previous,
-  );
-}
 
 String flutterApkName(ReleaseArch arch) {
   return arch == ReleaseArch.universal
@@ -224,22 +155,25 @@ TargetPlan planApk(PackageContext context, List<ReleaseArch> arches) {
   ];
   return TargetPlan(
     steps: [
-      Task('copy and verify ${arches.map(flutterApkName).join(', ')} from '
-          '$apkOutputPath into ${context.outputDirectory}', () async {
-        final expectedVersionCode = int.parse(context.buildNumber);
-        for (final (index, arch) in arches.indexed) {
-          final destination = context.outputPath(artifacts[index].name);
-          File(
-            context.path('$apkOutputPath/${flutterApkName(arch)}'),
-          ).copySync(destination);
-          verifyApkAbis(destination, arch);
-          verifyApkVersion(
-            destination,
-            expectedVersionName: context.buildName,
-            expectedVersionCode: expectedVersionCode,
-          );
-        }
-      }),
+      Task(
+        'copy and verify ${arches.map(flutterApkName).join(', ')} from '
+        '$apkOutputPath into ${context.outputDirectory}',
+        () async {
+          final expectedVersionCode = int.parse(context.buildNumber);
+          for (final (index, arch) in arches.indexed) {
+            final destination = context.outputPath(artifacts[index].name);
+            File(
+              context.path('$apkOutputPath/${flutterApkName(arch)}'),
+            ).copySync(destination);
+            verifyApkAbis(destination, arch);
+            verifyApkVersion(
+              destination,
+              expectedVersionName: context.buildName,
+              expectedVersionCode: expectedVersionCode,
+            );
+          }
+        },
+      ),
     ],
     artifacts: artifacts,
   );

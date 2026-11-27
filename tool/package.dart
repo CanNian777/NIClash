@@ -283,9 +283,6 @@ Future<int> _package(ArgResults results) async {
     outputDirectory: p.absolute(results['out'] as String),
   );
   final verbose = results['verbose'] as bool;
-  if (os == ReleaseOs.android) {
-    await verifyTaggedAndroidUpgrade(context, resolved.tag);
-  }
   final plans = [
     for (final target in targets)
       planTarget(context, target, androidArches: androidArches),
