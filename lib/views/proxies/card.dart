@@ -138,18 +138,18 @@ class ProxyCard extends ConsumerWidget {
       alignment: isLoose ? Alignment.centerLeft : Alignment.centerRight,
     );
     final proxyNameText = _buildProxyNameText(context);
-    final typeStyle = AppTextStyle.footnote
+    final typeStyle = AppTextStyle.caption1
         .of(context)
         .copyWith(
           overflow: TextOverflow.ellipsis,
-          color: context.colorScheme.onSurface.opacity80,
+          color: context.colorScheme.onSurfaceVariant,
         );
     final details = isLoose
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                height: measure.textHeight(AppTextStyle.footnote),
+                height: measure.textHeight(AppTextStyle.footnote) + 2,
                 child: _ProxyDesc(proxy: proxy, style: typeStyle),
               ),
               const SizedBox(height: 6),
@@ -157,10 +157,11 @@ class ProxyCard extends ConsumerWidget {
             ],
           )
         : SizedBox(
-            height: measure.textHeight(AppTextStyle.footnote),
+            height: measure.textHeight(AppTextStyle.footnote) + 2,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: 6,
               children: [
                 Flexible(
                   flex: 1,
@@ -197,31 +198,38 @@ class ProxyCard extends ConsumerWidget {
             pinned: pinned,
             addable: _isAddableToLocal(proxy, isCustomProfile: isCustomProfile),
           ),
-          child: Card(
-            radius: AppCorner.lg,
-            enterActionsOnRight: true,
-            key: key,
-            onPressed: () => _handleSelect(ref),
-            isSelected: inUse,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Expanded(child: proxyNameText),
-                    if (pinned)
-                      SelectionBadge(glyph: Glyphs.pin, tonal: !inUse)
-                    else if (inUse)
-                      const SelectionBadge(),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                details,
-              ],
+          child: AetherGlassCard(
+            radius: AetherRadius.tile,
+            active: inUse,
+            padding: EdgeInsets.zero,
+            child: Card(
+              key: key,
+              radius: AetherRadius.tile,
+              fill: Colors.transparent,
+              enterActionsOnRight: true,
+              onPressed: () => _handleSelect(ref),
+              isSelected: inUse,
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      Expanded(child: proxyNameText),
+                      if (pinned)
+                        SelectionBadge(glyph: Glyphs.pin, tonal: !inUse)
+                      else if (inUse)
+                        const SelectionBadge(),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  details,
+                ],
+              ),
             ),
           ),
         );
@@ -382,17 +390,52 @@ class _DelayTextState extends ConsumerState<_DelayText> {
                     onTap: _handleTestCurrentDelay,
                     child: _withFocusRing(
                       context,
-                      Text(
-                        delay > 0
-                            ? '$delay ms'
-                            : delayFailureText(delay, context.appLocalizations),
-                        maxLines: 1,
-                        style: AppTextStyle.caption2
-                            .of(context, emphasized: true)
-                            .copyWith(
-                              overflow: TextOverflow.ellipsis,
-                              color: context.colorScheme.delayColor(delay),
+                      Builder(
+                        builder: (context) {
+                          final color =
+                              context.colorScheme.delayColor(delay) ??
+                              context.colorScheme.onSurfaceVariant;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
                             ),
+                            decoration: ShapeDecoration(
+                              color: color.withValues(alpha: 0.13),
+                              shape: AppShape.full,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 4,
+                              children: [
+                                if (delay > 0)
+                                  DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color: color,
+                                      shape: AppShape.circle,
+                                    ),
+                                    child: const SizedBox.square(dimension: 5),
+                                  ),
+                                Text(
+                                  delay > 0
+                                      ? '$delay ms'
+                                      : delayFailureText(
+                                          delay,
+                                          context.appLocalizations,
+                                        ),
+                                  maxLines: 1,
+                                  style: AppTextStyle.caption2
+                                      .of(context, emphasized: true)
+                                      .toTabular
+                                      .copyWith(
+                                        overflow: TextOverflow.ellipsis,
+                                        color: color,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),

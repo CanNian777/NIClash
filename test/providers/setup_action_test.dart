@@ -158,6 +158,7 @@ void main() {
       ),
     );
     registerFallbackValue(const SetupBase(path: '', overlay: ''));
+    registerFallbackValue(const ChangeProxyParams(groupName: '', proxyName: ''));
     registerFallbackValue(
       const UpdateParams(
         tun: Tun(),
@@ -2412,6 +2413,149 @@ void main() {
         expect(messageAction.coreRunningCalls, [true, false]);
         expect(scoped.read(runTimeProvider), isNull);
         verify(() => core.setupConfig(any())).called(1);
+      },
+    );
+  });
+
+  group('changeMode global selection', () {
+    test(
+      'selects the initial GLOBAL outbound before switching Core to global mode',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final events = <String>[];
+        when(() => core.changeProxy(any())).thenAnswer((invocation) async {
+          final params =
+              invocation.positionalArguments.single as ChangeProxyParams;
+          events.add('changeProxy:${params.groupName}->${params.proxyName}');
+          return const ChangeProxyResult(changed: true);
+        });
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          events.add('updateConfig:${params.mode.name}');
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {
+          events.add('resetConnections');
+        });
+        when(() => core.closeConnections()).thenAnswer((_) async {
+          events.add('closeConnections');
+        });
+
+        final profile = Profile.normal(label: 'Test');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(runTimeProvider.notifier).value = 1000;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'DIRECT',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'Proxy', type: 'Selector'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+            ],
+          ),
+          const Group(
+            type: GroupType.Selector,
+            name: 'Proxy',
+            hidden: false,
+            now: 'NodeA',
+            all: [Proxy(name: 'NodeA', type: 'Shadowsocks')],
+          ),
+        ];
+
+        scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+        await pumpEventQueue();
+
+        expect(events, [
+          'changeProxy:GLOBAL->Proxy',
+          'updateConfig:global',
+          'closeConnections',
+        ]);
+        expect(
+          scoped.read(selectedMapProvider)[GroupName.GLOBAL.name],
+          'Proxy',
+        );
+      },
+    );
+
+    test(
+      'preserves a manual GLOBAL selection made while entering global mode',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final firstGate = Completer<ChangeProxyResult>();
+        final changedProxies = <String>[];
+        var callCount = 0;
+        when(() => core.changeProxy(any())).thenAnswer((invocation) async {
+          final params =
+              invocation.positionalArguments.single as ChangeProxyParams;
+          changedProxies.add('${params.groupName}->${params.proxyName}');
+          if (callCount++ == 0) {
+            return firstGate.future;
+          }
+          return const ChangeProxyResult(changed: true);
+        });
+        when(() => core.updateConfig(any())).thenAnswer((_) async {});
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'Test');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'DIRECT',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+              Proxy(name: 'NodeB', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+        await Future<void>.delayed(Duration.zero);
+
+        // User manually picks NodeB before the automatic NodeA call completes.
+        scoped
+            .read(proxiesActionProvider.notifier)
+            .changeProxyDebounce(GroupName.GLOBAL.name, 'NodeB');
+        firstGate.complete(const ChangeProxyResult(changed: true));
+        await pumpEventQueue();
+
+        expect(
+          scoped.read(selectedMapProvider)[GroupName.GLOBAL.name],
+          'NodeB',
+        );
+        expect(changedProxies.last, 'GLOBAL->NodeB');
       },
     );
   });

@@ -59,6 +59,7 @@ class SetupAction extends _$SetupAction {
   _SetupInputs? _appliedInputs;
   var _lastPushDuration = Duration.zero;
   var _pendingForceApply = false;
+  var _modeChangeSeq = 0;
 
   @override
   void build() {
@@ -444,13 +445,152 @@ class SetupAction extends _$SetupAction {
   }
 
   void changeMode(Mode mode) {
+    if (ref.read(patchClashConfigProvider).mode == mode) {
+      return;
+    }
+    final seq = ++_modeChangeSeq;
     ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: mode));
+    String? initialGlobalTarget;
     if (mode == Mode.global) {
-      ref
-          .read(proxiesActionProvider.notifier)
-          .updateCurrentGroupName(GroupName.GLOBAL.name);
+      final proxiesAction = ref.read(proxiesActionProvider.notifier);
+      proxiesAction.updateCurrentGroupName(GroupName.GLOBAL.name);
+      final unfoldSet = Set<String>.from(ref.read(unfoldSetProvider));
+      if (unfoldSet.add(GroupName.GLOBAL.name)) {
+        proxiesAction.updateCurrentUnfoldSet(unfoldSet);
+      }
+      initialGlobalTarget = _resolveInitialGlobalTarget();
+    }
+    debouncer.cancel(FunctionTag.updateConfig);
+    unawaited(
+      _applyModeImmediately(
+        seq: seq,
+        mode: mode,
+        initialGlobalTarget: initialGlobalTarget,
+      ),
+    );
+  }
+
+  /// When entering Global mode for the first time, mihomo's built-in GLOBAL
+  /// group defaults to DIRECT. Bind it to the primary rule group or first real
+  /// proxy unless the user has explicitly selected an outbound for GLOBAL.
+  String? _resolveInitialGlobalTarget() {
+    final selectedMap = ref.read(selectedMapProvider);
+    final saved = selectedMap[GroupName.GLOBAL.name];
+    if (saved != null && saved.isNotEmpty) {
+      return null;
+    }
+    final groups = ref.read(groupsProvider);
+    final globalGroup = groups.getGroup(GroupName.GLOBAL.name);
+    if (globalGroup == null || globalGroup.all.isEmpty) {
+      return null;
+    }
+    const builtins = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'};
+    final current = globalGroup.now ?? '';
+    if (current.isNotEmpty && !builtins.contains(current)) {
+      return null;
+    }
+    final globalNames = {for (final proxy in globalGroup.all) proxy.name};
+    for (final group in groups) {
+      if (group.hidden == false &&
+          group.name != GroupName.GLOBAL.name &&
+          globalNames.contains(group.name)) {
+        return group.name;
+      }
+    }
+    for (final proxy in globalGroup.all) {
+      if (!builtins.contains(proxy.name)) {
+        return proxy.name;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _applyModeImmediately({
+    required int seq,
+    required Mode mode,
+    String? initialGlobalTarget,
+  }) async {
+    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+      return;
+    }
+    // Pin the GLOBAL outbound before flipping the Core into global mode so new
+    // connections never leak through DIRECT in between, and always yield to a
+    // manual selection made while the transition is in flight.
+    if (initialGlobalTarget != null && mode == Mode.global) {
+      final beforeSaved = ref.read(selectedMapProvider)[GroupName.GLOBAL.name];
+      if (beforeSaved == null || beforeSaved.isEmpty) {
+        try {
+          final result = await _core.changeProxy(
+            ChangeProxyParams(
+              groupName: GroupName.GLOBAL.name,
+              proxyName: initialGlobalTarget,
+            ),
+          );
+          if (!ref.mounted ||
+              seq != _modeChangeSeq ||
+              ref.read(patchClashConfigProvider).mode != mode) {
+            return;
+          }
+          final afterSaved =
+              ref.read(selectedMapProvider)[GroupName.GLOBAL.name];
+          if (afterSaved != null && afterSaved.isNotEmpty) {
+            if (afterSaved != initialGlobalTarget) {
+              debouncer.cancel((
+                FunctionTag.changeProxy,
+                GroupName.GLOBAL.name,
+              ));
+              await _core.changeProxy(
+                ChangeProxyParams(
+                  groupName: GroupName.GLOBAL.name,
+                  proxyName: afterSaved,
+                ),
+              );
+            }
+          } else if (result.message.isEmpty) {
+            ref
+                .read(profilesActionProvider.notifier)
+                .updateCurrentSelectedMap(
+                  GroupName.GLOBAL.name,
+                  initialGlobalTarget,
+                );
+          }
+        } catch (error) {
+          commonPrint.log(
+            'changeMode initial GLOBAL selection failed: $error',
+            logLevel: coreFailureLogLevel(error),
+          );
+        }
+      }
+    }
+    if (!ref.mounted ||
+        seq != _modeChangeSeq ||
+        ref.read(patchClashConfigProvider).mode != mode) {
+      return;
+    }
+    await updateConfig();
+    if (!ref.mounted ||
+        seq != _modeChangeSeq ||
+        ref.read(patchClashConfigProvider).mode != mode) {
+      return;
+    }
+    if (ref.read(isStartProvider)) {
+      try {
+        if (ref.read(appSettingProvider).closeConnections) {
+          await _core.closeConnections();
+        } else {
+          await _core.resetConnections();
+        }
+      } catch (error) {
+        commonPrint.log(
+          'changeMode connection reset failed: $error',
+          logLevel: coreFailureLogLevel(error),
+        );
+      }
+    }
+    if (ref.mounted && seq == _modeChangeSeq) {
+      ref.read(routeTrackerProvider.notifier).markPicked();
     }
   }
 

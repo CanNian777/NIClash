@@ -38,8 +38,12 @@ void main() {
     await listen();
 
     await emit('flclash://install-config?url=https://example.com/a.yaml');
+    await emit('niclash://install-config?url=https://example.com/b.yaml');
 
-    expect(received, ['https://example.com/a.yaml']);
+    expect(received, [
+      'https://example.com/a.yaml',
+      'https://example.com/b.yaml',
+    ]);
   });
 
   test('an install-config link without a url is ignored', () async {
@@ -145,7 +149,7 @@ void main() {
     });
 
     test('unwraps the url of an install-config link for every scheme', () {
-      for (final scheme in ['clash', 'clashmeta', 'flclash']) {
+      for (final scheme in ['clash', 'clashmeta', 'flclash', 'niclash']) {
         expect(
           profileUrlFromQrCodes([
             '$scheme://install-config?url=https%3A%2F%2Fexample.com%2Fa.yaml',

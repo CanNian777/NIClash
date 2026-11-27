@@ -11,76 +11,88 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+Future<void> importProfileFromFile(WidgetRef ref) async {
+  unawaited(ref.read(profilesActionProvider.notifier).addProfileFormFile());
+}
+
+Future<void> importProfileFromScan(BuildContext context, WidgetRef ref) async {
+  final profilesAction = ref.read(profilesActionProvider.notifier);
+  if (system.isDesktop) {
+    unawaited(profilesAction.addProfileFormQrCode());
+    return;
+  }
+  final url = await BaseNavigator.push(context, const ScanPage());
+  if (url == null) {
+    return;
+  }
+  if (context.mounted) {
+    await whenRouteUncovered(context);
+  }
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(profilesAction.addProfileFromLink(url));
+  });
+}
+
+Future<void> importProfileFromLink(BuildContext context, WidgetRef ref) async {
+  final profilesAction = ref.read(profilesActionProvider.notifier);
+  final appLocalizations = context.appLocalizations;
+  final res = await showNamedUrlsForm(
+    context,
+    title: appLocalizations.importFromLink,
+    urlLabel: appLocalizations.link,
+    batchTip: appLocalizations.batchLinkInputTip,
+    urlValidator: (value) {
+      if (value == null || value.isEmpty) {
+        return appLocalizations.emptyTip(appLocalizations.link);
+      }
+      if (!value.isUrl && !value.isShareLink) {
+        return appLocalizations.invalidLinkTip;
+      }
+      return null;
+    },
+    existingUrls: {
+      for (final profile in ref.read(profilesProvider))
+        if (profile.url.isNotEmpty) profile.url,
+    },
+    withAgeSecretKey: true,
+  );
+  switch (res) {
+    case null:
+      return;
+    case [final single]:
+      unawaited(
+        profilesAction.addProfileFromLink(
+          single.url,
+          label: single.label,
+          ageSecretKey: single.ageSecretKey,
+        ),
+      );
+    default:
+      unawaited(
+        profilesAction.addProfilesFromLinks([
+          for (final item in res) item.url,
+        ]),
+      );
+  }
+}
+
+void createCustomProfile(BuildContext context, WidgetRef ref) {
+  final profileId = ref
+      .read(profilesActionProvider.notifier)
+      .addCustomProfile(context.appLocalizations.unnamed);
+  unawaited(
+    BaseNavigator.push(
+      context,
+      CustomProfileView(profileId: profileId, isNew: true),
+    ),
+  );
+}
+
 /// The ways to add a profile, in a menu out of the control [builder] makes.
 class AddProfileMenu extends ConsumerWidget {
   const AddProfileMenu({super.key, required this.builder});
 
   final Widget Function(PopupOpen open) builder;
-
-  Future<void> _handleAddProfileFormFile(WidgetRef ref) async {
-    unawaited(ref.read(profilesActionProvider.notifier).addProfileFormFile());
-  }
-
-  Future<void> _toScan(BuildContext context, WidgetRef ref) async {
-    final profilesAction = ref.read(profilesActionProvider.notifier);
-    if (system.isDesktop) {
-      unawaited(profilesAction.addProfileFormQrCode());
-      return;
-    }
-    final url = await BaseNavigator.push(context, const ScanPage());
-    if (url == null) {
-      return;
-    }
-    if (context.mounted) {
-      await whenRouteUncovered(context);
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(profilesAction.addProfileFromLink(url));
-    });
-  }
-
-  Future<void> _toAdd(BuildContext context, WidgetRef ref) async {
-    final profilesAction = ref.read(profilesActionProvider.notifier);
-    final appLocalizations = context.appLocalizations;
-    final res = await showNamedUrlsForm(
-      context,
-      title: appLocalizations.importFromLink,
-      urlLabel: appLocalizations.link,
-      batchTip: appLocalizations.batchLinkInputTip,
-      urlValidator: (value) {
-        if (value == null || value.isEmpty) {
-          return appLocalizations.emptyTip(appLocalizations.link);
-        }
-        if (!value.isUrl && !value.isShareLink) {
-          return appLocalizations.invalidLinkTip;
-        }
-        return null;
-      },
-      existingUrls: {
-        for (final profile in ref.read(profilesProvider))
-          if (profile.url.isNotEmpty) profile.url,
-      },
-      withAgeSecretKey: true,
-    );
-    switch (res) {
-      case null:
-        return;
-      case [final single]:
-        unawaited(
-          profilesAction.addProfileFromLink(
-            single.url,
-            label: single.label,
-            ageSecretKey: single.ageSecretKey,
-          ),
-        );
-      default:
-        unawaited(
-          profilesAction.addProfilesFromLinks([
-            for (final item in res) item.url,
-          ]),
-        );
-    }
-  }
 
   Future<void> _toSendFromPhone(WidgetRef ref) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
@@ -112,18 +124,6 @@ class AddProfileMenu extends ConsumerWidget {
     }
   }
 
-  void _toAddCustom(BuildContext context, WidgetRef ref) {
-    final profileId = ref
-        .read(profilesActionProvider.notifier)
-        .addCustomProfile(context.appLocalizations.unnamed);
-    unawaited(
-      BaseNavigator.push(
-        context,
-        CustomProfileView(profileId: profileId, isNew: true),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
@@ -134,17 +134,17 @@ class AddProfileMenu extends ConsumerWidget {
           PopupMenuItem(
             glyph: AppGlyphs.qrCode,
             label: appLocalizations.qrcode,
-            onPressed: () => _toScan(context, ref),
+            onPressed: () => importProfileFromScan(context, ref),
           ),
           PopupMenuItem(
             glyph: AppGlyphs.importFile,
             label: appLocalizations.file,
-            onPressed: () => _handleAddProfileFormFile(ref),
+            onPressed: () => importProfileFromFile(ref),
           ),
           PopupMenuItem(
             glyph: AppGlyphs.cloudDownload,
             label: appLocalizations.link,
-            onPressed: () => _toAdd(context, ref),
+            onPressed: () => importProfileFromLink(context, ref),
           ),
           if (system.isTV)
             PopupMenuItem(
@@ -156,7 +156,7 @@ class AddProfileMenu extends ConsumerWidget {
             section: const PopupMenuSection(),
             glyph: AppGlyphs.customize,
             label: appLocalizations.customProfile,
-            onPressed: () => _toAddCustom(context, ref),
+            onPressed: () => createCustomProfile(context, ref),
           ),
         ],
       ),

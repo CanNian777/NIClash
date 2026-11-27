@@ -24,9 +24,12 @@ const _blockInset = 10.0;
 Future<void> showProxiesSheet(BuildContext context, {String? groupName}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   if (groupName != null) {
-    container
-        .read(proxiesActionProvider.notifier)
-        .updateCurrentGroupName(groupName);
+    final proxiesAction = container.read(proxiesActionProvider.notifier);
+    proxiesAction.updateCurrentGroupName(groupName);
+    final unfoldSet = Set<String>.from(container.read(unfoldSetProvider));
+    if (unfoldSet.add(groupName)) {
+      proxiesAction.updateCurrentUnfoldSet(unfoldSet);
+    }
   }
   final query = queryProvider(QueryTag.proxies);
   final pageQuery = container.read(query);

@@ -8,7 +8,6 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -21,7 +20,7 @@ class HomePage extends ConsumerWidget {
     // The window is revealed on this frame; under the Windows sidebar
     // material an unpainted body shows black until the next frame lands.
     if (!hasViewSize) {
-      return ColoredBox(color: SurfaceLevel.page.colorOf(context.colorScheme));
+      return ColoredBox(color: AetherGlassPalette.of(context).canvasBase);
     }
     return HomeBackScopeContainer(
       child: AppSidebarContainer(
@@ -69,8 +68,9 @@ class _HomeShell extends ConsumerWidget {
     final floating = ref.watch(
       appSettingProvider.select((state) => state.floatingNavigationBar),
     );
-    return Surface(
-      color: SurfaceLevel.page.colorOf(context.colorScheme),
+    final isStart = ref.watch(isStartProvider);
+    return AetherAtmosphereBackground(
+      active: isStart,
       child: Column(
         children: [
           Expanded(

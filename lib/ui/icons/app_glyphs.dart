@@ -1908,5 +1908,20 @@ abstract final class AppGlyphs {
     );
   }
 
+  static const power = Glyph([
+    GlyphArc(
+      12,
+      12.4,
+      7.6,
+      math.pi * -0.28,
+      math.pi * 1.56,
+      role: GlyphRole.line,
+    ),
+    GlyphPolyline([
+      GlyphVertex(12, 3.2),
+      GlyphVertex(12, 11.4),
+    ], role: GlyphRole.line),
+  ]);
+
   static Glyph backFor(TargetPlatform platform) => Glyphs.backFor(platform);
 }

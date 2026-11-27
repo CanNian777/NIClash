@@ -434,7 +434,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
         unfoldingExtent: unfoldingExtent,
         reach: AppCorner.xl.ap(context),
         decoration: ShapeDecoration(
-          color: context.raisedSurfaceLevel.colorOf(context.colorScheme),
+          color: AetherGlassPalette.of(context).cardGradientBottom,
           shape: AppShape.vertical(
             top: AppCorner.none,
             bottom: AppCorner.xl.ap(context),
@@ -510,7 +510,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
                   1.0,
                 ),
                 isExpand ? constraints.overlap : 0.0,
-                context.surfaceLevel.colorOf(context.colorScheme),
+                AetherGlassPalette.of(context).canvasBase,
               );
         if (header != null && state == headerState) {
           return header!;
@@ -633,14 +633,23 @@ class ListHeader extends ConsumerWidget {
         onChange(groupName);
       },
     );
+    final palette = AetherGlassPalette.of(context);
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: level.colorOf(colorScheme),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [palette.cardGradientTop, palette.cardGradientBottom],
+        ),
         shape: AppShape.vertical(
           top: radius,
           bottom: unfolded ? radius * floating : radius,
+        ).copyWith(
+          side: BorderSide(color: palette.rimMid, width: 0.85),
         ),
-        shadows: lift == 0 ? null : _floatingShadows(colorScheme, lift),
+        shadows: lift == 0
+            ? palette.cardShadows
+            : _floatingShadows(colorScheme, lift),
       ),
       child: Padding(
         padding: const EdgeInsets.all(_headerButtonInset),

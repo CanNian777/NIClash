@@ -31,29 +31,45 @@ Map<String, String> _trimmedPathEnvironment(BuildInput input) {
   );
 }
 
-// rquickjs runs bindgen on Android, which must load the NDK's libclang; Linux
-// NDKs before r26 keep it under lib64, later ones and every macOS NDK under lib.
+// rquickjs runs bindgen on Android, which must load libclang; Linux NDKs before
+// r26 keep it under lib64, later ones and macOS under lib, while Windows NDKs
+// omit libclang.dll and rely on LIBCLANG_PATH or a host LLVM installation.
 Map<String, String> _bindgenEnvironment(BuildInput input) {
   if (!input.config.buildCodeAssets ||
       input.config.code.targetOS != OS.android) {
     return const {};
   }
-  final compiler = input.config.code.cCompiler?.compiler;
-  if (compiler == null) {
-    return const {};
+  final envPath = Platform.environment['LIBCLANG_PATH'];
+  if (envPath != null && envPath.isNotEmpty) {
+    final envDir = Directory(envPath);
+    if (envDir.existsSync() && envDir.listSync().any(_isLibclang)) {
+      return {'LIBCLANG_PATH': envDir.path};
+    }
   }
-  final llvmRoot = File.fromUri(compiler).parent.parent;
-  for (final name in const ['lib', 'lib64']) {
-    final directory = Directory(
-      '${llvmRoot.path}${Platform.pathSeparator}$name',
-    );
-    if (directory.existsSync() && directory.listSync().any(_isLibclang)) {
-      return {'LIBCLANG_PATH': directory.path};
+  final compiler = input.config.code.cCompiler?.compiler;
+  if (compiler != null) {
+    final llvmRoot = File.fromUri(compiler).parent.parent;
+    for (final name in const ['lib', 'lib64', 'bin']) {
+      final directory = Directory(
+        '${llvmRoot.path}${Platform.pathSeparator}$name',
+      );
+      if (directory.existsSync() && directory.listSync().any(_isLibclang)) {
+        return {'LIBCLANG_PATH': directory.path};
+      }
+    }
+  }
+  if (Platform.isWindows) {
+    final programFiles = Platform.environment['ProgramFiles'];
+    if (programFiles != null) {
+      final llvmBin = Directory('$programFiles\\LLVM\\bin');
+      if (llvmBin.existsSync() && llvmBin.listSync().any(_isLibclang)) {
+        return {'LIBCLANG_PATH': llvmBin.path};
+      }
     }
   }
   throw StateError(
-    'No libclang under ${llvmRoot.path} (lib or lib64); the NDK Flutter '
-    'passed cannot run bindgen for rquickjs',
+    'No libclang found under the NDK or LIBCLANG_PATH; install LLVM or set '
+    'LIBCLANG_PATH so bindgen can build rquickjs',
   );
 }
 

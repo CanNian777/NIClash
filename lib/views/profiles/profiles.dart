@@ -18,12 +18,37 @@ import 'add.dart';
 import 'edit.dart';
 import 'preview.dart';
 
-double get _profileItemHeight {
-  final measure = globalState.measure;
-  return listRowExtent(
-    titleHeight: measure.textHeight(AppTextStyle.headline),
-    subtitleHeight: measure.textHeight(AppTextStyle.footnote),
+double _profileItemHeightOf(BuildContext context, List<Profile> profiles) {
+  final measure = MeasureScope.of(context);
+  final titleHeight = measure.textHeight(AppTextStyle.headline);
+  final subtitleHeight = measure.textHeight(AppTextStyle.caption1);
+  final topBlock = math.max(36.0, titleHeight + 3 + subtitleHeight);
+  final footerHeight = math.max(
+    measure.textHeight(AppTextStyle.footnote),
+    measure.textHeight(AppTextStyle.caption2),
   );
+  final hasUsage = profiles.any(
+    (profile) =>
+        profile.type == ProfileType.url &&
+        (profile.subscriptionInfo?.total ?? 0) > 0,
+  );
+  final hasFooter =
+      hasUsage ||
+      profiles.any(
+        (profile) =>
+            profile.type != ProfileType.custom &&
+            profile.lastUpdateDate != null,
+      );
+  final extra = hasUsage
+      ? 12.0 + 4.5 + 6.0 + math.max(24.0, footerHeight)
+      : hasFooter
+      ? 6.0 + math.max(24.0, footerHeight)
+      : 0.0;
+  final verticalPadding = Card.paddingOf(
+    context,
+    const EdgeInsets.all(16),
+  ).vertical;
+  return (verticalPadding + topBlock + extra + 4.0).ceilToDouble();
 }
 
 class ProfilesView extends ConsumerStatefulWidget {
@@ -101,6 +126,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         final spacing = cardSpacingOf(context, ref.watch(viewModeProvider));
         final picker = widget.picker;
         return Scaffold(
+          backgroundColor: picker ? null : Colors.transparent,
           isLoading: isLoading,
           title: appLocalizations.profiles,
           iconActions: picker ? const [] : _buildActions(state.profiles),
@@ -187,8 +213,8 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   EdgeInsets get _padding => EdgeInsets.only(
     left: _horizontalPadding,
     right: _horizontalPadding,
-    top: context.contentTopPadding,
-    bottom: 16 + context.bottomInset,
+    top: context.contentTopPadding + 6,
+    bottom: 24 + context.bottomInset,
   );
 
   int _columnsFor(double width) => getProfilesColumns(
@@ -202,6 +228,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
     required double viewport,
     required double pixels,
     required double maxScrollExtent,
+    required double itemHeight,
   }) {
     final index = widget.profiles.indexWhere(
       (profile) => profile.id == widget.currentProfileId,
@@ -209,10 +236,9 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
     if (index == -1) {
       return null;
     }
-    final height = _profileItemHeight;
     final row = index ~/ _columnsFor(width);
-    final atTop = row * (height + widget.spacing);
-    final atBottom = atTop + _padding.vertical + height - viewport;
+    final atTop = row * (itemHeight + widget.spacing);
+    final atBottom = atTop + _padding.vertical + itemHeight - viewport;
     if (pixels >= atBottom && pixels <= atTop) {
       return null;
     }
@@ -221,20 +247,21 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
 
   /// A tab switch draws the page it brings in from a snapshot of its first
   /// frame, so a reveal after that frame would only show once the switch ends.
-  double _initialOffset(Size size) {
+  double _initialOffset(Size size, double itemHeight) {
     if (!_revealed) {
       return 0;
     }
     final rows = (widget.profiles.length / _columnsFor(size.width)).ceil();
     final extent =
         _padding.vertical +
-        rows * _profileItemHeight +
+        rows * itemHeight +
         math.max(0, rows - 1) * widget.spacing;
     return _revealOffset(
           width: size.width,
           viewport: size.height,
           pixels: 0,
           maxScrollExtent: math.max(0, extent - size.height),
+          itemHeight: itemHeight,
         ) ??
         0;
   }
@@ -250,6 +277,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
       viewport: position.viewportDimension,
       pixels: position.pixels,
       maxScrollExtent: position.maxScrollExtent,
+      itemHeight: _profileItemHeightOf(context, widget.profiles),
     );
     if (offset != null) {
       controller.jumpTo(offset);
@@ -259,17 +287,26 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   @override
   Widget build(BuildContext context) {
     final profiles = widget.profiles;
-    final grid = WidthBuilder(
-      builder: (_, width) {
+    final itemHeight = _profileItemHeightOf(context, profiles);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _controller ??= sheetScrollController(
+          context,
+          initialScrollOffset: _initialOffset(constraints.biggest, itemHeight),
+        );
+        final columns = _columnsFor(constraints.maxWidth);
         return GridView.builder(
           key: profilesStoreKey,
           controller: _controller,
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
           padding: _padding,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: _columnsFor(width),
+            crossAxisCount: columns,
             mainAxisSpacing: widget.spacing,
             crossAxisSpacing: widget.spacing,
-            mainAxisExtent: _profileItemHeight,
+            mainAxisExtent: itemHeight,
           ),
           itemCount: profiles.length,
           itemBuilder: (context, index) {
@@ -284,15 +321,6 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
             );
           },
         );
-      },
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        _controller ??= sheetScrollController(
-          context,
-          initialScrollOffset: _initialOffset(constraints.biggest),
-        );
-        return grid;
       },
     );
   }
@@ -533,39 +561,155 @@ class ProfileItem extends ConsumerWidget {
     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
     final subscriptionInfo = _subscriptionInfo;
     final isSelected = profile.id == groupValue;
+    final scheme = context.colorScheme;
+    final palette = AetherGlassPalette.of(context, active: isSelected);
+    final menuItems = isUpdating ? null : _menuItems(context, ref);
+    final hasUsage = subscriptionInfo != null && subscriptionInfo.total > 0;
+    final used = hasUsage
+        ? subscriptionInfo.upload + subscriptionInfo.download
+        : 0;
+    final share = hasUsage
+        ? (used / subscriptionInfo.total).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+
     return ContextMenuRegion(
-      menuItems: isUpdating ? null : _menuItems(context, ref),
-      child: Card(
-        enterActionsOnRight: true,
-        radius: AppCorner.xl,
-        isSelected: isSelected,
-        onPressed: () {
-          onChanged(profile.id);
-        },
-        child: ListItem(
-          key: Key(profile.id.toString()),
-          minTileHeight: _profileItemHeight,
-          trailing: Row(
+      menuItems: menuItems,
+      child: AetherGlassCard(
+        key: Key(profile.id.toString()),
+        radius: AetherRadius.card,
+        active: isSelected,
+        elevated: isSelected,
+        padding: EdgeInsets.zero,
+        child: Card(
+          radius: AetherRadius.card,
+          fill: Colors.transparent,
+          isSelected: isSelected,
+          padding: const EdgeInsets.all(16),
+          onPressed: () {
+            HapticFeedback.selectionClick();
+            onChanged(profile.id);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
-            spacing: 8,
             children: [
-              if (profile.type == ProfileType.custom)
-                _GroupsCountChip(profileId: profile.id)
-              else
-                _buildTrailing(context, isUpdating: isUpdating),
-              if (isSelected) const SelectionBadge(size: 24),
+              Row(
+                spacing: 12,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    width: 3.5,
+                    height: 36,
+                    decoration: ShapeDecoration(
+                      color: isSelected
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.18),
+                      shape: AppShape.full,
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 3,
+                      children: [
+                        ChipTitle(
+                          title: profile.realLabel,
+                          expire: subscriptionInfo?.expireDate,
+                          style: AppTextStyle.headline.of(
+                            context,
+                            emphasized: true,
+                          ),
+                        ),
+                        Text(
+                          _subtitle(context),
+                          style: AppTextStyle.caption1
+                              .of(context)
+                              .toTabular
+                              .copyWith(color: scheme.onSurfaceVariant),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (profile.type == ProfileType.custom)
+                    _GroupsCountChip(profileId: profile.id)
+                  else if (profile.type == ProfileType.url)
+                    SizedBox.square(
+                      dimension: 32,
+                      child: isUpdating
+                          ? const Center(child: ActivityIndicator(size: 16))
+                          : PressSurface(
+                              fill: palette.insetFill,
+                              shape: AppShape.circle,
+                              onPressed: () => updateProfile(ref),
+                              child: Center(
+                                child: GlyphIcon(
+                                  AppGlyphs.sync,
+                                  size: 15,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                    ),
+                  if (menuItems != null)
+                    PopupAnchor(
+                      targetBuilder: (open) => SizedBox.square(
+                        dimension: 32,
+                        child: PressSurface(
+                          fill: palette.insetFill,
+                          shape: AppShape.circle,
+                          onPressed: open,
+                          child: Center(
+                            child: GlyphIcon(
+                              AppGlyphs.more,
+                              size: 15,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                      popupBuilder: (_) => PopupMenu(items: menuItems),
+                    ),
+                ],
+              ),
+              if (hasUsage) ...[
+                const SizedBox(height: 12),
+                AetherGlassProgressBar(
+                  value: share,
+                  color: share >= 0.9 ? scheme.warning : scheme.primary,
+                  height: 4.5,
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(
+                      '${(share * 100).round()}%',
+                      style: AppTextStyle.caption2
+                          .of(context, emphasized: true)
+                          .toTabular
+                          .copyWith(
+                            color: share >= 0.9
+                                ? scheme.warning
+                                : scheme.onSurfaceVariant,
+                          ),
+                    ),
+                    const Spacer(),
+                    if (!isUpdating)
+                      _buildTrailing(context, isUpdating: false),
+                  ],
+                ),
+              ] else if (profile.type != ProfileType.custom &&
+                  profile.lastUpdateDate != null) ...[
+                const SizedBox(height: 6),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: profile.type == ProfileType.url && isUpdating
+                      ? const SizedBox(height: 24)
+                      : _buildTrailing(context, isUpdating: isUpdating),
+                ),
+              ],
             ],
-          ),
-          title: ChipTitle(
-            title: profile.realLabel,
-            expire: subscriptionInfo?.expireDate,
-            style: AppTextStyle.headline.of(context),
-          ),
-          subtitle: Text(
-            _subtitle(context),
-            style: AppTextStyle.footnote.of(context).toLighter,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ),
       ),

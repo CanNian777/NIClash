@@ -18,14 +18,14 @@ double get listHeaderHeight {
 double getItemHeight(ProxyCardType proxyCardType) {
   final measure = globalState.measure;
   final baseHeight =
-      16 +
+      22 +
       measure.textHeight(AppTextStyle.subheadline) * 2 +
       measure.textHeight(AppTextStyle.footnote) +
-      8 +
-      4;
+      10 +
+      6;
   return switch (proxyCardType) {
     ProxyCardType.loose =>
-      baseHeight + measure.textHeight(AppTextStyle.footnote) + 6,
+      baseHeight + measure.textHeight(AppTextStyle.footnote) + 8,
     ProxyCardType.standard => baseHeight,
     ProxyCardType.compact =>
       baseHeight - measure.textHeight(AppTextStyle.subheadline),

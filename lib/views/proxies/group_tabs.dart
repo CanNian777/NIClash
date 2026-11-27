@@ -6,7 +6,6 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
-import 'package:prism_ui/prism_ui.dart';
 
 const _stripInset = 16.0;
 const _tabSpacing = 8.0;
@@ -385,25 +384,60 @@ class _GroupTabState extends State<_GroupTab> {
   Widget build(BuildContext context) {
     final selected = _isSelected;
     final colorScheme = context.colorScheme;
-    return Card(
-      isSelected: selected,
-      fillsSelection: true,
-      shape: AppShape.full,
-      padding: const EdgeInsets.symmetric(horizontal: _tabPadding),
-      onPressed: widget.onPressed,
-      child: AnimatedDefaultTextStyle(
-        duration: midDuration,
-        style: AppTextStyle.subheadline
-            .of(context, emphasized: true)
-            .copyWith(
-              color: selected
-                  ? colorScheme.onPrimary
-                  : colorScheme.onSurfaceVariant,
+    final palette = AetherGlassPalette.of(context, active: selected);
+    return ElasticPress(
+      child: GestureDetector(
+        onTap: widget.onPressed,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: _tabPadding),
+          decoration: ShapeDecoration(
+            shape: AppShape.full,
+            gradient: selected
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(colorScheme.primary, Colors.white, 0.18)!,
+                      colorScheme.primary,
+                    ],
+                  )
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      palette.cardGradientTop,
+                      palette.cardGradientBottom,
+                    ],
+                  ),
+            shadows: selected
+                ? [
+                    BoxShadow(
+                      color: colorScheme.primary.withValues(alpha: 0.34),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                      spreadRadius: -2,
+                    ),
+                  ]
+                : const [],
+          ),
+          child: AnimatedDefaultTextStyle(
+            duration: midDuration,
+            style: AppTextStyle.subheadline
+                .of(context, emphasized: true)
+                .copyWith(
+                  color: selected
+                      ? colorScheme.onPrimary
+                      : colorScheme.onSurfaceVariant,
+                ),
+            child: EmojiText(
+              widget.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-        child: EmojiText(
-          widget.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
     );

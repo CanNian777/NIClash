@@ -12,7 +12,6 @@ import 'package:flutter/widgets.dart';
 
 import 'edit.dart';
 import 'layout.dart';
-import 'style.dart';
 import 'widget_registry.dart';
 import 'widgets/widgets.dart';
 
@@ -71,10 +70,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
     final appLocalizations = context.appLocalizations;
     return Scaffold(
-      backgroundColor: DashboardColors.of(context).page,
-      title: editing
-          ? appLocalizations.editDashboard
-          : appLocalizations.dashboard,
+      backgroundColor: Colors.transparent,
+      title: editing ? appLocalizations.editDashboard : appName,
       actions: [
         if (!editing) const LiveStatusButton(),
         if (editable && !editing)

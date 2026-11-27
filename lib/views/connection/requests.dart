@@ -743,14 +743,17 @@ class _RequestsViewState extends ConsumerState<RequestsView>
             padding: EdgeInsets.symmetric(
               horizontal: context.listInsets.margin,
             ),
-            child: ConnectedButtonBar<RequestsSegment>(
+            child: AetherGlassSegmentedControl<RequestsSegment>(
+              height: 42,
               segments: [
                 (
-                  RequestsSegment.connections,
-                  context.appLocalizations.connections,
+                  value: RequestsSegment.connections,
+                  label: context.appLocalizations.connections,
+                  glyph: null,
                 ),
-                if (showsHttp) (RequestsSegment.http, 'HTTP'),
-                (RequestsSegment.dns, 'DNS'),
+                if (showsHttp)
+                  (value: RequestsSegment.http, label: 'HTTP', glyph: null),
+                (value: RequestsSegment.dns, label: 'DNS', glyph: null),
               ],
               value: _segment,
               onChanged: _setSegment,
