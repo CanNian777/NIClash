@@ -8,68 +8,12 @@
       "prerelease": false,
       "groups": [
         {
-          "type": "fix",
+          "type": "feat",
           "entries": [
             {
               "id": "12a89d5",
-              "scope": "build",
-              "text": "Default APP_ENV to stable and remove the PRE corner banner"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "version": "1.0.3",
-      "tag": "v1.0.3",
-      "date": "2026-11-27",
-      "prerelease": false,
-      "groups": [
-        {
-          "type": "feat",
-          "entries": [
-            {
-              "id": "b4b699f",
-              "scope": "dashboard",
-              "text": "Refined iOS 26 Liquid Glass mobile dashboard cards with full edit-mode synchronization"
-            },
-            {
-              "id": "b4b699f",
-              "scope": "android",
-              "text": "Replaced Android splash screen icon with NIClash Liquid Glass artwork"
-            },
-            {
-              "id": "b4b699f",
-              "scope": "disclaimer",
-              "text": "Updated all localized disclaimer strings to NIClash and removed restatement confirmation"
-            }
-          ]
-        },
-        {
-          "type": "fix",
-          "entries": [
-            {
-              "id": "b4b699f",
-              "scope": "setup",
-              "text": "Skip leading groups resolving to DIRECT or REJECT when auto-selecting initial GLOBAL outbound"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "version": "1.0.2",
-      "tag": "v1.0.2",
-      "date": "2026-11-27",
-      "prerelease": false,
-      "groups": [
-        {
-          "type": "feat",
-          "entries": [
-            {
-              "id": "4b8e1bc",
-              "scope": "app",
-              "text": "Initial public NIClash release with Liquid Glass UI, niclash:// scheme, and self-update via CanNian777/NIClash"
+              "scope": "release",
+              "text": "NIClash v1.0.4 stable release"
             }
           ]
         }
