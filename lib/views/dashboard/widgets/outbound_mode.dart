@@ -24,60 +24,80 @@ void _changeMode(WidgetRef ref, Mode mode) {
 class OutboundModeCard extends ConsumerWidget {
   const OutboundModeCard({super.key});
 
-  static const _outer = 26.0;
+  static const _outer = 22.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
-    final tone = DashboardColors.of(context).tone;
+    final palette = AetherGlassPalette.of(context);
     final style = AppTextStyle.footnote.of(context, emphasized: true);
     return DashboardCard(
       semanticLabel: context.appLocalizations.outboundMode,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       child: Column(
         children: [
           DashboardCardHeader(
             glyph: AppGlyphs.split,
             title: context.appLocalizations.outbound,
           ),
-          const SizedBox(height: 12),
-          ConnectedButtonGroup(
-            children: [
-              for (final (index, item) in Mode.values.indexed)
-                Expanded(
-                  child: ConnectedButton(
-                    selected: item == mode,
-                    first: index == 0,
-                    last: index == Mode.values.length - 1,
-                    outer: _outer,
-                    inner: 12,
-                    background: tone,
-                    semanticLabel: item.label,
-                    onTap: () => _changeMode(ref, item),
-                    builder: (foreground) => SizedBox(
-                      height: 52,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: 2,
-                        children: [
-                          GlyphIcon(
-                            _glyphOf(item),
-                            size: 18,
-                            color: foreground,
+          const SizedBox(height: 10),
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: palette.pillTrack,
+              shape: AppShape.all(_outer + 4).copyWith(
+                side: BorderSide(
+                  color: palette.rimMid.withValues(alpha: 0.4),
+                  width: 0.75,
+                ),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: ConnectedButtonGroup(
+                children: [
+                  for (final (index, item) in Mode.values.indexed)
+                    Expanded(
+                      child: ConnectedButton(
+                        selected: item == mode,
+                        first: index == 0,
+                        last: index == Mode.values.length - 1,
+                        outer: _outer,
+                        inner: 12,
+                        background: palette.insetFill,
+                        semanticLabel: item.label,
+                        onTap: () => _changeMode(ref, item),
+                        builder: (foreground) => SizedBox(
+                          height: 44,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              spacing: 5,
+                              children: [
+                                GlyphIcon(
+                                  _glyphOf(item),
+                                  size: 16,
+                                  color: foreground,
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: style.copyWith(color: foreground),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          Text(
-                            item.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: style.copyWith(color: foreground),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
         ],
       ),

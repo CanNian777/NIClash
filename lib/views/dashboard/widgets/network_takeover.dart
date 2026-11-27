@@ -3,10 +3,8 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
-import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/shapes/shapes.dart';
 
 import 'card.dart';
 
@@ -238,7 +236,7 @@ class VpnCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     final colorScheme = context.colorScheme;
-    final colors = DashboardColors.of(context);
+    final palette = AetherGlassPalette.of(context);
     final enabled = ref.watch(
       vpnSettingProvider.select((state) => state.enable),
     );
@@ -252,19 +250,35 @@ class VpnCard extends ConsumerWidget {
       child: Row(
         spacing: 14,
         children: [
-          ShapeBadge(
-            shape: enabled
-                ? MaterialShapes.cookie6Sided
-                : MaterialShapes.circle,
-            color: enabled ? colorScheme.primary : colors.tone,
-            size: _iconSize,
-            child: GlyphIcon(
-              AppGlyphs.vpn,
-              size: 22,
-              color: enabled
-                  ? colorScheme.onPrimary
-                  : colorScheme.onSurfaceVariant,
-            ),
+          AnimatedSwitcher(
+            duration: context.motionDuration(commonDuration),
+            child: enabled
+                ? AetherIconBadge(
+                    key: const ValueKey(true),
+                    glyph: AppGlyphs.vpn,
+                    colors: (
+                      Color.lerp(colorScheme.primary, Colors.white, 0.24)!,
+                      colorScheme.primary,
+                    ),
+                    size: _iconSize,
+                    iconSize: 22,
+                  )
+                : Container(
+                    key: const ValueKey(false),
+                    width: _iconSize,
+                    height: _iconSize,
+                    decoration: ShapeDecoration(
+                      color: palette.insetFill,
+                      shape: AppShape.all(14),
+                    ),
+                    child: Center(
+                      child: GlyphIcon(
+                        AppGlyphs.vpn,
+                        size: 22,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
           ),
           Expanded(
             child: Column(

@@ -37,6 +37,8 @@ class DashboardCard extends StatelessWidget {
     this.semanticLabel,
     this.clipBehavior = Clip.none,
     this.side = BorderSide.none,
+    this.active = false,
+    this.elevated = false,
     required this.child,
   });
 
@@ -50,6 +52,8 @@ class DashboardCard extends StatelessWidget {
   /// Off by default so a control swelling under an [ElasticPress] can paint
   /// past the card's edge; only a card whose own content bleeds clips.
   final Clip clipBehavior;
+  final bool active;
+  final bool elevated;
   final Widget child;
 
   @override
@@ -59,6 +63,8 @@ class DashboardCard extends StatelessWidget {
     final shape = AppShape.all(radius);
     final glassCard = AetherGlassCard(
       radius: radius,
+      active: active,
+      elevated: elevated,
       padding: padding ?? dashboardCardPadding(density),
       onTap: onTap,
       semanticLabel: semanticLabel,
@@ -316,7 +322,7 @@ class DashboardBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = AppShape.all(radius);
     final content = Padding(padding: padding, child: child);
-    final fill = color ?? DashboardColors.of(context).tone;
+    final fill = color ?? AetherGlassPalette.of(context).insetFill;
     final onTap = this.onTap;
     if (onTap == null) {
       return DecoratedBox(

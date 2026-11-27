@@ -2558,5 +2558,83 @@ void main() {
         expect(changedProxies.last, 'GLOBAL->NodeB');
       },
     );
+
+    test(
+      'skips leading groups that currently resolve to DIRECT or REJECT',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final changedProxies = <String>[];
+        when(() => core.changeProxy(any())).thenAnswer((invocation) async {
+          final params =
+              invocation.positionalArguments.single as ChangeProxyParams;
+          changedProxies.add('${params.groupName}->${params.proxyName}');
+          return const ChangeProxyResult(changed: true);
+        });
+        when(() => core.updateConfig(any())).thenAnswer((_) async {});
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'Test');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'DIRECT',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'Domestic', type: 'Selector'),
+              Proxy(name: 'AdBlock', type: 'Selector'),
+              Proxy(name: 'Proxy', type: 'Selector'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+            ],
+          ),
+          const Group(
+            type: GroupType.Selector,
+            name: 'Domestic',
+            hidden: false,
+            now: 'DIRECT',
+            all: [Proxy(name: 'DIRECT', type: 'Direct')],
+          ),
+          const Group(
+            type: GroupType.Selector,
+            name: 'AdBlock',
+            hidden: false,
+            now: 'REJECT',
+            all: [Proxy(name: 'REJECT', type: 'Reject')],
+          ),
+          const Group(
+            type: GroupType.Selector,
+            name: 'Proxy',
+            hidden: false,
+            now: 'NodeA',
+            all: [Proxy(name: 'NodeA', type: 'Shadowsocks')],
+          ),
+        ];
+
+        scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+        await pumpEventQueue();
+
+        expect(changedProxies, ['GLOBAL->Proxy']);
+        expect(
+          scoped.read(selectedMapProvider)[GroupName.GLOBAL.name],
+          'Proxy',
+        );
+      },
+    );
   });
 }

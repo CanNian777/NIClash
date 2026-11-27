@@ -252,6 +252,7 @@ class _SpeedTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AetherGlassPalette.of(context);
     final color = direction.glyphColorOf(context);
     final show = speed.traffic;
     final scale = DashboardDensityScope.scaleOf(context);
@@ -265,8 +266,13 @@ class _SpeedTile extends StatelessWidget {
           ),
           clipBehavior: Clip.antiAlias,
           decoration: ShapeDecoration(
-            color: DashboardColors.of(context).tone,
-            shape: AppShape.all(DashboardCorner.mobileBlock),
+            color: palette.insetFill,
+            shape: AppShape.all(DashboardCorner.mobileBlock).copyWith(
+              side: BorderSide(
+                color: palette.rimMid.withValues(alpha: 0.42),
+                width: 0.75,
+              ),
+            ),
           ),
           child: Stack(
             children: [

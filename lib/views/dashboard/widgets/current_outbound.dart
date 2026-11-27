@@ -99,6 +99,8 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
       duration: context.motionDuration(commonDuration),
       builder: (context, root, child) => DashboardCard(
         padding: EdgeInsets.zero,
+        active: isStart,
+        elevated: isStart,
         semanticLabel: rootAccess
             ? '${appLocalizations.status} ${appLocalizations.root}'
             : appLocalizations.status,
@@ -118,38 +120,57 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                 shape: AppShape.all(dashboardCardRadius(density)),
                 textDirection: Directionality.of(context),
               ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  PositionedDirectional(
-                    end: metrics.decorationEnd,
-                    top: metrics.decorationTop,
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: isStart ? 1 : 0),
-                      duration: context.motionDuration(_morphDuration),
-                      curve: Curves.easeOutBack,
-                      builder: (_, progress, _) => Transform.rotate(
-                        angle: _decorationTurn * progress,
-                        child: Transform.scale(
-                          scale: 1 + _decorationGrowth * progress,
-                          child: ShapeBadge(
-                            shape: MaterialShapes.cookie12Sided,
-                            color: Color.lerp(
-                              colors.tone,
-                              Color.alphaBlend(
-                                colorScheme.primary.withValues(alpha: 0.1),
-                                colors.card,
+              child: density.isDesktop
+                  ? Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        PositionedDirectional(
+                          end: metrics.decorationEnd,
+                          top: metrics.decorationTop,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: isStart ? 1 : 0),
+                            duration: context.motionDuration(_morphDuration),
+                            curve: Curves.easeOutBack,
+                            builder: (_, progress, _) => Transform.rotate(
+                              angle: _decorationTurn * progress,
+                              child: Transform.scale(
+                                scale: 1 + _decorationGrowth * progress,
+                                child: ShapeBadge(
+                                  shape: MaterialShapes.cookie12Sided,
+                                  color: Color.lerp(
+                                    colors.tone,
+                                    Color.alphaBlend(
+                                      colorScheme.primary.withValues(alpha: 0.1),
+                                      colors.card,
+                                    ),
+                                    progress.clamp(0, 1),
+                                  )!,
+                                  size: metrics.decorationSize,
+                                ),
                               ),
-                              progress.clamp(0, 1),
-                            )!,
-                            size: metrics.decorationSize,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : IgnorePointer(
+                      child: AnimatedContainer(
+                        duration: context.motionDuration(_morphDuration),
+                        curve: Curves.easeOutCubic,
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(0.82, -0.35),
+                            radius: 1.05,
+                            colors: [
+                              colorScheme.primary.withValues(
+                                alpha: isStart ? 0.16 : 0.04,
+                              ),
+                              colorScheme.primary.withValues(alpha: 0),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
           Padding(
@@ -205,6 +226,7 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                       enabled: hasProfile,
                       running: isStart,
                       suspended: suspended,
+                      circular: !density.isDesktop,
                     ),
                   ),
                 ),
@@ -707,12 +729,14 @@ class _StartToggle extends ConsumerStatefulWidget {
     required this.enabled,
     required this.running,
     required this.suspended,
+    this.circular = false,
   });
 
   final double size;
   final bool enabled;
   final bool running;
   final bool suspended;
+  final bool circular;
 
   @override
   ConsumerState<_StartToggle> createState() => _StartToggleState();
@@ -799,7 +823,7 @@ class _StartToggleState extends ConsumerState<_StartToggle>
               builder: (_, overlay, child) => AnimatedBuilder(
                 animation: _progress,
                 builder: (_, child) {
-                  final progress = _progress.value;
+                  final progress = widget.circular ? 0.0 : _progress.value;
                   final color = Color.alphaBlend(
                     ink.withValues(alpha: overlay),
                     fill,
@@ -809,10 +833,21 @@ class _StartToggleState extends ConsumerState<_StartToggle>
                       progress: progress,
                       color: glass ? null : color,
                       shadow: enabled
-                          ? colorScheme.primary.withValues(alpha: 0.3)
+                          ? colorScheme.primary.withValues(
+                              alpha: widget.circular && widget.running
+                                  ? 0.42
+                                  : 0.3,
+                            )
                           : Colors.transparent,
                       ring: _focused
                           ? focusRingSide(colorScheme, standsOff: true)
+                          : widget.circular
+                          ? BorderSide(
+                              color: Colors.white.withValues(
+                                alpha: widget.running ? 0.48 : 0.28,
+                              ),
+                              width: 1.1,
+                            )
                           : null,
                     ),
                     child: glass

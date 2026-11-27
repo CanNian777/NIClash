@@ -492,16 +492,46 @@ class SetupAction extends _$SetupAction {
       return null;
     }
     final globalNames = {for (final proxy in globalGroup.all) proxy.name};
+    final groupsByName = {for (final group in groups) group.name: group};
+    String? resolveFinalOutbound(String name) {
+      var currentName = name;
+      final visited = <String>{};
+      for (var depth = 0; depth < 16; depth++) {
+        if (!visited.add(currentName)) {
+          return null;
+        }
+        final group = groupsByName[currentName];
+        if (group == null) {
+          return currentName;
+        }
+        final selected = selectedMap[group.name];
+        final next = (selected != null && selected.isNotEmpty)
+            ? selected
+            : (group.now ?? '');
+        if (next.isEmpty) {
+          return null;
+        }
+        currentName = next;
+      }
+      return null;
+    }
+
     for (final group in groups) {
       if (group.hidden == false &&
           group.name != GroupName.GLOBAL.name &&
           globalNames.contains(group.name)) {
-        return group.name;
+        final resolved = resolveFinalOutbound(group.name);
+        if (resolved == null || !builtins.contains(resolved)) {
+          return group.name;
+        }
       }
     }
     for (final proxy in globalGroup.all) {
       if (!builtins.contains(proxy.name)) {
-        return proxy.name;
+        final resolved = resolveFinalOutbound(proxy.name);
+        if (resolved == null || !builtins.contains(resolved)) {
+          return proxy.name;
+        }
       }
     }
     return null;
