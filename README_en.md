@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/images/icon.png" alt="NIClash" width="96">
+<img src="assets/images/icon.png?raw=true&v=1.0.6" alt="NIClash" width="96">
 
 # NIClash
 
