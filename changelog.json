@@ -2,6 +2,44 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.5",
+      "tag": "v1.0.5",
+      "date": "2026-11-28",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "dashboard-flag",
+              "scope": "dashboard",
+              "text": "Display country flag emoji under the dashboard status header instead of country code abbreviations"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "global-mode-profile-binding",
+              "scope": "setup",
+              "text": "Bind global mode switching to the initiating profile and re-select a live outbound based on Core confirmation when saved nodes are removed"
+            },
+            {
+              "id": "android-arm64-abi-filter",
+              "scope": "package",
+              "text": "Exclude non-ARM64 native libraries from ARM64 APK builds and verify APK ABI entries during packaging"
+            },
+            {
+              "id": "profile-footer-narrow-stack",
+              "scope": "profiles",
+              "text": "Stack profile usage percentage and update time on narrow screens with large fonts to prevent horizontal overflow"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.4",
       "tag": "v1.0.4",
       "date": "2026-11-28",

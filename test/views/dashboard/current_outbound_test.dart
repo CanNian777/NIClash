@@ -170,6 +170,24 @@ DashboardChip _chip(WidgetTester tester, String label) =>
 void main() {
   setUpAll(() => registerFallbackValue(const OutboundIpParams(timeout: 0)));
 
+  group('countryCodeToFlag', () {
+    test('converts valid two-letter ISO country codes to flag emojis', () {
+      expect(countryCodeToFlag('GB'), '🇬🇧');
+      expect(countryCodeToFlag('us'), '🇺🇸');
+      expect(countryCodeToFlag(' jp '), '🇯🇵');
+      expect(countryCodeToFlag('hk'), '🇭🇰');
+    });
+
+    test('returns null for empty or non-ISO country codes', () {
+      expect(countryCodeToFlag(null), isNull);
+      expect(countryCodeToFlag(''), isNull);
+      expect(countryCodeToFlag('   '), isNull);
+      expect(countryCodeToFlag('U'), isNull);
+      expect(countryCodeToFlag('USA'), isNull);
+      expect(countryCodeToFlag('12'), isNull);
+    });
+  });
+
   group('root access', () {
     if (rsFeature) {
       testWidgets('fades in a border and names it only to a screen reader', (
@@ -210,7 +228,8 @@ void main() {
       await tester.pump();
 
       expect(find.text(_ip), findsOneWidget);
-      expect(find.text('GB'), findsOneWidget);
+      expect(find.text('🇬🇧', findRichText: true), findsOneWidget);
+      expect(find.text('GB'), findsNothing);
       expect(find.text('Residential'), findsOneWidget);
       expect(_chip(tester, 'Quality Good').tone, DashboardChipTone.ok);
       expect(find.text('Example Broadband'), findsOneWidget);
@@ -248,7 +267,8 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('GB'), findsOneWidget);
+      expect(find.text('🇬🇧', findRichText: true), findsOneWidget);
+      expect(find.text('GB'), findsNothing);
       expect(find.text('Not running'), findsOneWidget);
       expect(_chip(tester, 'Unknown type').tone, DashboardChipTone.idle);
       expect(find.byType(DashboardChip), findsNWidgets(2));

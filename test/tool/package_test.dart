@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/release_asset.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../../tool/package.dart' as package;
+import '../../tool/src/package/android.dart';
 import '../../tool/src/package/context.dart';
 import '../../tool/src/package/linux.dart';
 import '../../tool/src/package/manifest.dart';
@@ -470,6 +472,72 @@ hooks:
       );
 
       expect(() => writeManifest(dir, [rs, dev]), throwsA(isA<PackageError>()));
+    });
+  });
+
+  group('verifyApkAbis', () {
+    late Directory temp;
+
+    setUp(() => temp = Directory.systemTemp.createTempSync('apk_abi_test'));
+    tearDown(() => temp.deleteSync(recursive: true));
+
+    String writeFakeApk(String name, List<String> entries) {
+      final archive = Archive();
+      for (final entry in entries) {
+        archive.addFile(ArchiveFile.bytes(entry, [0]));
+      }
+      final apkPath = p.join(temp.path, name);
+      File(apkPath).writeAsBytesSync(ZipEncoder().encode(archive));
+      return apkPath;
+    }
+
+    test('accepts a clean arm64 APK with Flutter and Clash core libraries', () {
+      final apk = writeFakeApk('clean-arm64.apk', const [
+        'AndroidManifest.xml',
+        'lib/arm64-v8a/libflutter.so',
+        'lib/arm64-v8a/libclash.so',
+        'lib/arm64-v8a/libbarhopper_v3.so',
+      ]);
+
+      expect(() => verifyApkAbis(apk, ReleaseArch.arm64), returnsNormally);
+    });
+
+    test('rejects an arm64 APK containing stray plugin ABIs', () {
+      final apk = writeFakeApk('mixed-arm64.apk', const [
+        'lib/arm64-v8a/libflutter.so',
+        'lib/arm64-v8a/libclash.so',
+        'lib/armeabi-v7a/libbarhopper_v3.so',
+        'lib/x86_64/libbarhopper_v3.so',
+      ]);
+
+      expect(
+        () => verifyApkAbis(apk, ReleaseArch.arm64),
+        throwsA(isA<PackageError>()),
+      );
+    });
+
+    test('rejects an APK whose ABI directory is missing libclash.so', () {
+      final apk = writeFakeApk('missing-core.apk', const [
+        'lib/arm64-v8a/libflutter.so',
+      ]);
+
+      expect(
+        () => verifyApkAbis(apk, ReleaseArch.arm64),
+        throwsA(isA<PackageError>()),
+      );
+    });
+
+    test('rejects a universal APK when any declared ABI lacks core libs', () {
+      final apk = writeFakeApk('broken-universal.apk', const [
+        'lib/arm64-v8a/libflutter.so',
+        'lib/arm64-v8a/libclash.so',
+        'lib/x86_64/libbarhopper_v3.so',
+      ]);
+
+      expect(
+        () => verifyApkAbis(apk, ReleaseArch.universal),
+        throwsA(isA<PackageError>()),
+      );
     });
   });
 }

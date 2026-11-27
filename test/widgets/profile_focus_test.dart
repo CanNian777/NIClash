@@ -45,9 +45,12 @@ Future<ProviderContainer> pumpProfiles(
   ValueListenable<bool>? isActive,
   bool picker = false,
   bool firstFrameOnly = false,
+  Size size = const Size(900, 800),
+  double textScale = 1.0,
+  Locale? locale,
   List<Override> overrides = const [],
 }) async {
-  tester.view.physicalSize = const Size(900, 800);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -63,15 +66,35 @@ Future<ProviderContainer> pumpProfiles(
   );
   addTearDown(container.dispose);
   globalState.container = container;
-  container.read(viewSizeProvider.notifier).value = const Size(900, 800);
+  container.read(viewSizeProvider.notifier).value = size;
 
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
       child: HostApp(
         navigatorKey: globalState.navigatorKey,
+        locale: locale,
         builder: (context, child) {
-          return wrapAppScopes(context, child!);
+          final scaled = textScale == 1.0
+              ? child!
+              : MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(textScale)),
+                  child: MeasureScope(
+                    measure: Measure.of(context, textScale),
+                    child: child!,
+                  ),
+                );
+          return textScale == 1.0
+              ? wrapAppScopes(context, scaled)
+              : EmojiFont(
+                  family: FontFamily.twEmoji.value,
+                  pattern: emojiPattern,
+                  child: Builder(
+                    builder: (context) => wrapViewScopes(context, scaled),
+                  ),
+                );
         },
         home: isActive == null
             ? ProfilesView(picker: picker)
@@ -372,4 +395,46 @@ void main() {
       expect(find.text(selected.label), findsNothing);
     });
   });
+
+  testWidgets(
+    'stacks usage percentage and update time without overflow on narrow screens at 1.4x Russian scale',
+    (tester) async {
+      final profile = urlProfile('Подписка').copyWith(
+        subscriptionInfo: const SubscriptionInfo(
+          upload: 1024,
+          download: 3072,
+          total: 4096,
+          expire: 1234567890,
+        ),
+        lastUpdateDate: DateTime.now().subtract(const Duration(days: 330)),
+      );
+
+      await pumpProfiles(
+        tester,
+        profiles: [profile],
+        size: const Size(320, 800),
+        textScale: 1.4,
+        locale: const Locale('ru'),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+
+      final cardFinder = find.byType(ProfileItem);
+      final percentFinder = find.text('100%');
+      final timeFinder = find.byType(LastUpdateTimeText);
+
+      expect(percentFinder, findsOneWidget);
+      expect(timeFinder, findsOneWidget);
+
+      final cardRect = tester.getRect(cardFinder);
+      final percentRect = tester.getRect(percentFinder);
+      final timeRect = tester.getRect(timeFinder);
+
+      expect(percentRect.right, lessThanOrEqualTo(cardRect.right));
+      expect(timeRect.right, lessThanOrEqualTo(cardRect.right));
+      expect(timeRect.bottom, lessThanOrEqualTo(cardRect.bottom));
+      expect(timeRect.top, greaterThanOrEqualTo(percentRect.bottom));
+    },
+  );
 }

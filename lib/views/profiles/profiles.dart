@@ -18,20 +18,71 @@ import 'add.dart';
 import 'edit.dart';
 import 'preview.dart';
 
-double _profileItemHeightOf(BuildContext context, List<Profile> profiles) {
+const _profileCardPadding = EdgeInsets.all(16);
+const _usageFooterMinGap = 10.0;
+const _usageFooterStackGap = 2.0;
+
+String _usagePercentText(SubscriptionInfo info) {
+  final used = info.upload + info.download;
+  final share = (used / info.total).clamp(0.0, 1.0).toDouble();
+  return '${(share * 100).round()}%';
+}
+
+bool _shouldStackUsageFooter(
+  BuildContext context, {
+  required Profile profile,
+  required double contentWidth,
+}) {
+  final info = profile.type == ProfileType.url
+      ? profile.subscriptionInfo
+      : null;
+  final lastUpdateDate = profile.lastUpdateDate;
+  if (info == null || info.total <= 0 || lastUpdateDate == null) {
+    return false;
+  }
+  final measure = MeasureScope.of(context);
+  final percentStyle = AppTextStyle.caption2
+      .of(context, emphasized: true)
+      .toTabular;
+  final timeStyle = AppTextStyle.footnote.of(context).toLighter;
+  final percentWidth = measure
+      .computeTextSize(Text(_usagePercentText(info), style: percentStyle))
+      .width;
+  final timeText = lastUpdateDate.getLastUpdateTimeDesc(context, compact: true);
+  final timeWidth = measure
+      .computeTextSize(Text(timeText, style: timeStyle))
+      .width;
+  return percentWidth + _usageFooterMinGap + timeWidth + 2.0 > contentWidth;
+}
+
+double _profileItemHeightOf(
+  BuildContext context,
+  List<Profile> profiles, {
+  required double itemWidth,
+}) {
   final measure = MeasureScope.of(context);
   final titleHeight = measure.textHeight(AppTextStyle.headline);
   final subtitleHeight = measure.textHeight(AppTextStyle.caption1);
   final topBlock = math.max(36.0, titleHeight + 3 + subtitleHeight);
-  final footerHeight = math.max(
-    measure.textHeight(AppTextStyle.footnote),
-    measure.textHeight(AppTextStyle.caption2),
-  );
+  final percentHeight = measure.textHeight(AppTextStyle.caption2);
+  final trailingHeight = measure.textHeight(AppTextStyle.footnote);
+  final singleLineFooter = math.max(percentHeight, trailingHeight);
+  final cardPadding = Card.paddingOf(context, _profileCardPadding);
+  final contentWidth = math.max(0.0, itemWidth - cardPadding.horizontal);
   final hasUsage = profiles.any(
     (profile) =>
         profile.type == ProfileType.url &&
         (profile.subscriptionInfo?.total ?? 0) > 0,
   );
+  final stacksUsageFooter =
+      hasUsage &&
+      profiles.any(
+        (profile) => _shouldStackUsageFooter(
+          context,
+          profile: profile,
+          contentWidth: contentWidth,
+        ),
+      );
   final hasFooter =
       hasUsage ||
       profiles.any(
@@ -39,16 +90,15 @@ double _profileItemHeightOf(BuildContext context, List<Profile> profiles) {
             profile.type != ProfileType.custom &&
             profile.lastUpdateDate != null,
       );
+  final usageFooterHeight = stacksUsageFooter
+      ? percentHeight + _usageFooterStackGap + trailingHeight
+      : math.max(24.0, singleLineFooter);
   final extra = hasUsage
-      ? 12.0 + 4.5 + 6.0 + math.max(24.0, footerHeight)
+      ? 12.0 + 4.5 + 6.0 + usageFooterHeight
       : hasFooter
-      ? 6.0 + math.max(24.0, footerHeight)
+      ? 6.0 + math.max(24.0, singleLineFooter)
       : 0.0;
-  final verticalPadding = Card.paddingOf(
-    context,
-    const EdgeInsets.all(16),
-  ).vertical;
-  return (verticalPadding + topBlock + extra + 4.0).ceilToDouble();
+  return (cardPadding.vertical + topBlock + extra + 4.0).ceilToDouble();
 }
 
 class ProfilesView extends ConsumerStatefulWidget {
@@ -223,6 +273,15 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
     minItemWidth: profileItemMinWidth.ap(context),
   );
 
+  double _itemWidthFor(double width) {
+    final columns = _columnsFor(width);
+    return math.max(
+      0.0,
+      (width - _horizontalPadding * 2 - widget.spacing * (columns - 1)) /
+          columns,
+    );
+  }
+
   double? _revealOffset({
     required double width,
     required double viewport,
@@ -272,12 +331,17 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
       return;
     }
     final position = controller.position;
+    final width = context.size!.width;
     final offset = _revealOffset(
-      width: context.size!.width,
+      width: width,
       viewport: position.viewportDimension,
       pixels: position.pixels,
       maxScrollExtent: position.maxScrollExtent,
-      itemHeight: _profileItemHeightOf(context, widget.profiles),
+      itemHeight: _profileItemHeightOf(
+        context,
+        widget.profiles,
+        itemWidth: _itemWidthFor(width),
+      ),
     );
     if (offset != null) {
       controller.jumpTo(offset);
@@ -287,9 +351,13 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
   @override
   Widget build(BuildContext context) {
     final profiles = widget.profiles;
-    final itemHeight = _profileItemHeightOf(context, profiles);
     return LayoutBuilder(
       builder: (context, constraints) {
+        final itemHeight = _profileItemHeightOf(
+          context,
+          profiles,
+          itemWidth: _itemWidthFor(constraints.maxWidth),
+        );
         _controller ??= sheetScrollController(
           context,
           initialScrollOffset: _initialOffset(constraints.biggest, itemHeight),
@@ -681,10 +749,12 @@ class ProfileItem extends ConsumerWidget {
                   height: 4.5,
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Text(
-                      '${(share * 100).round()}%',
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final percentText = Text(
+                      _usagePercentText(subscriptionInfo),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTextStyle.caption2
                           .of(context, emphasized: true)
                           .toTabular
@@ -693,11 +763,44 @@ class ProfileItem extends ConsumerWidget {
                                 ? scheme.warning
                                 : scheme.onSurfaceVariant,
                           ),
-                    ),
-                    const Spacer(),
-                    if (!isUpdating)
-                      _buildTrailing(context, isUpdating: false),
-                  ],
+                    );
+                    final trailing = !isUpdating
+                        ? _buildTrailing(context, isUpdating: false)
+                        : null;
+                    final stacked = _shouldStackUsageFooter(
+                      context,
+                      profile: profile,
+                      contentWidth: constraints.maxWidth,
+                    );
+                    if (stacked) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: _usageFooterStackGap,
+                        children: [
+                          percentText,
+                          if (trailing != null)
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: trailing,
+                            ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      spacing: _usageFooterMinGap,
+                      children: [
+                        percentText,
+                        if (trailing != null)
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: trailing,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ] else if (profile.type != ProfileType.custom &&
                   profile.lastUpdateDate != null) ...[

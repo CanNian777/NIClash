@@ -22,6 +22,18 @@ val hasReleaseSigning = releaseStoreFile.exists() &&
     releaseKeyAlias != null &&
     releaseKeyPassword != null
 
+val flutterTargetPlatformToAbi = mapOf(
+    "android-arm" to "armeabi-v7a",
+    "android-arm64" to "arm64-v8a",
+    "android-x64" to "x86_64",
+)
+val isSplitPerAbi = (project.findProperty("split-per-abi") as String?)?.toBoolean() == true
+val requestedTargetAbis = (project.findProperty("target-platform") as String?)
+    ?.split(",")
+    ?.mapNotNull { flutterTargetPlatformToAbi[it.trim()] }
+    ?.distinct()
+    .orEmpty()
+
 android {
     namespace = "com.follow.clash"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -38,6 +50,14 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // When building a single-ABI APK without --split-per-abi, strip
+        // third-party plugin JNI libs for unrequested ABIs so the APK only
+        // declares architectures that actually bundle libflutter.so / libclash.so.
+        if (!isSplitPerAbi && requestedTargetAbis.isNotEmpty()) {
+            ndk {
+                abiFilters.addAll(requestedTargetAbis)
+            }
+        }
     }
 
     signingConfigs {

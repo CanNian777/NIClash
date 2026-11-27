@@ -485,8 +485,25 @@ class _IpChips extends StatelessWidget {
 
 const _spinPeriod = Duration(milliseconds: 1500);
 
-/// The exit's country on a clover that checks the exit again when tapped and
-/// turns while it is being checked.
+/// Converts a two-letter ISO 3166-1 alpha-2 country code (e.g. `GB`, `US`) into
+/// its corresponding flag emoji (`🇬🇧`, `🇺🇸`), or returns null if invalid.
+String? countryCodeToFlag(String? countryCode) {
+  if (countryCode == null) return null;
+  final normalized = countryCode.trim().toUpperCase();
+  if (normalized.length != 2) return null;
+  final first = normalized.codeUnitAt(0);
+  final second = normalized.codeUnitAt(1);
+  const upperA = 0x41;
+  const upperZ = 0x5A;
+  if (first < upperA || first > upperZ || second < upperA || second > upperZ) {
+    return null;
+  }
+  const offset = 0x1F1E6 - upperA;
+  return String.fromCharCodes([offset + first, offset + second]);
+}
+
+/// The exit's country flag on a clover that checks the exit again when tapped
+/// and turns while it is being checked.
 class _CountryBadge extends StatefulWidget {
   const _CountryBadge({
     required this.countryCode,
@@ -583,22 +600,30 @@ class _CountryBadgeState extends State<_CountryBadge>
                 ring: _focused ? focusRingSide(colorScheme) : null,
                 child: child,
               ),
-              child: code == null || code.isEmpty
-                  ? GlyphIcon(
-                      AppGlyphs.proxies,
-                      size: size * 0.42,
-                      color: foreground,
-                    )
-                  : Text(
-                      code.toUpperCase(),
-                      maxLines: 1,
-                      style: AppTextStyle.footnote
-                          .of(context, emphasized: true)
-                          .copyWith(
-                            color: foreground,
-                            letterSpacing: 0.04 * AppTextStyle.footnote.size,
-                          ),
-                    ),
+              child: switch (code?.trim()) {
+                null || '' => GlyphIcon(
+                  AppGlyphs.proxies,
+                  size: size * 0.42,
+                  color: foreground,
+                ),
+                final trimmed => switch (countryCodeToFlag(trimmed)) {
+                  final flag? => EmojiText(
+                    flag,
+                    maxLines: 1,
+                    style: TextStyle(fontSize: size * 0.5, height: 1.0),
+                  ),
+                  null => Text(
+                    trimmed.toUpperCase(),
+                    maxLines: 1,
+                    style: AppTextStyle.footnote
+                        .of(context, emphasized: true)
+                        .copyWith(
+                          color: foreground,
+                          letterSpacing: 0.04 * AppTextStyle.footnote.size,
+                        ),
+                  ),
+                },
+              },
             ),
           ),
         ),

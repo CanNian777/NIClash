@@ -2636,5 +2636,280 @@ void main() {
         );
       },
     );
+
+    test(
+      'does not write profile A outbound into profile B when switching profiles mid-flight',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final gate = Completer<ChangeProxyResult>();
+        final updatedConfigs = <Mode>[];
+        when(() => core.changeProxy(any())).thenAnswer((_) => gate.future);
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          updatedConfigs.add(params.mode);
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profileA = Profile.normal(label: 'ProfileA');
+        final profileB = Profile.normal(label: 'ProfileB');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(
+              () => TestProfiles([profileA, profileB]),
+            ),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profileA.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(currentProfileIdProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'DIRECT',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeFromA', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+        await Future<void>.delayed(Duration.zero);
+
+        // Switch to profile B before Core finishes profile A's changeProxy.
+        scoped.read(currentProfileIdProvider.notifier).value = profileB.id;
+        gate.complete(const ChangeProxyResult(changed: true));
+        await pumpEventQueue();
+
+        final savedA = scoped
+            .read(profilesProvider)
+            .getProfile(profileA.id)!
+            .selectedMap[GroupName.GLOBAL.name];
+        final savedB = scoped
+            .read(profilesProvider)
+            .getProfile(profileB.id)!
+            .selectedMap[GroupName.GLOBAL.name];
+        expect(savedB, isNull);
+        expect(savedA, isNull);
+        expect(updatedConfigs, isEmpty);
+      },
+    );
+
+    test(
+      're-picks a live GLOBAL outbound when the saved node was removed and Core stays on DIRECT',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final events = <String>[];
+        when(() => core.changeProxy(any())).thenAnswer((invocation) async {
+          final params =
+              invocation.positionalArguments.single as ChangeProxyParams;
+          events.add('changeProxy:${params.groupName}->${params.proxyName}');
+          return const ChangeProxyResult(changed: true);
+        });
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          events.add('updateConfig:${params.mode.name}');
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(
+          label: 'StaleSaved',
+        ).copyWith(selectedMap: {GroupName.GLOBAL.name: 'RemovedOldNode'});
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'DIRECT',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'FreshNode', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+        await pumpEventQueue();
+
+        expect(events, [
+          'changeProxy:GLOBAL->FreshNode',
+          'updateConfig:global',
+        ]);
+        expect(
+          scoped.read(selectedMapProvider)[GroupName.GLOBAL.name],
+          'FreshNode',
+        );
+      },
+    );
+
+    test(
+      'invalidates an in-flight mode switch even if the user bounces back to profile A',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final gate = Completer<ChangeProxyResult>();
+        final updatedConfigs = <Mode>[];
+        when(() => core.changeProxy(any())).thenAnswer((_) => gate.future);
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          updatedConfigs.add(params.mode);
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profileA = Profile.normal(label: 'ProfileA');
+        final profileB = Profile.normal(label: 'ProfileB');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(
+              () => TestProfiles([profileA, profileB]),
+            ),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profileA.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(currentProfileIdProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'DIRECT',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeFromA', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+        await Future<void>.delayed(Duration.zero);
+
+        scoped.read(currentProfileIdProvider.notifier).value = profileB.id;
+        scoped.read(currentProfileIdProvider.notifier).value = profileA.id;
+        gate.complete(const ChangeProxyResult(changed: true));
+        await pumpEventQueue();
+
+        expect(
+          scoped
+              .read(profilesProvider)
+              .getProfile(profileA.id)!
+              .selectedMap[GroupName.GLOBAL.name],
+          isNull,
+        );
+        expect(updatedConfigs, isEmpty);
+      },
+    );
+
+    test(
+      're-picks when GLOBAL points to a group whose Core now fell back to DIRECT despite stale child selection',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final events = <String>[];
+        when(() => core.changeProxy(any())).thenAnswer((invocation) async {
+          final params =
+              invocation.positionalArguments.single as ChangeProxyParams;
+          events.add('changeProxy:${params.groupName}->${params.proxyName}');
+          return const ChangeProxyResult(changed: true);
+        });
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          events.add('updateConfig:${params.mode.name}');
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'StaleGroup').copyWith(
+          selectedMap: {
+            GroupName.GLOBAL.name: 'BrokenGroup',
+            'BrokenGroup': 'DeletedChildNode',
+          },
+        );
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'BrokenGroup',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'BrokenGroup', type: 'Selector'),
+              Proxy(name: 'LiveGroup', type: 'Selector'),
+            ],
+          ),
+          const Group(
+            type: GroupType.Selector,
+            name: 'BrokenGroup',
+            hidden: false,
+            now: 'DIRECT',
+            all: [Proxy(name: 'DIRECT', type: 'Direct')],
+          ),
+          const Group(
+            type: GroupType.Selector,
+            name: 'LiveGroup',
+            hidden: false,
+            now: 'FreshNode',
+            all: [Proxy(name: 'FreshNode', type: 'Shadowsocks')],
+          ),
+        ];
+
+        scoped.read(setupActionProvider.notifier).changeMode(Mode.global);
+        await pumpEventQueue();
+
+        expect(events, [
+          'changeProxy:GLOBAL->LiveGroup',
+          'updateConfig:global',
+        ]);
+        expect(
+          scoped.read(selectedMapProvider)[GroupName.GLOBAL.name],
+          'LiveGroup',
+        );
+      },
+    );
   });
 }

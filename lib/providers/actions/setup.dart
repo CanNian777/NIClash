@@ -65,6 +65,7 @@ class SetupAction extends _$SetupAction {
   void build() {
     ref.onDispose(_stopRuntimeTicker);
     ref.listen(appVisibleProvider, (_, _) => _syncRuntimeTicker());
+    ref.listen(currentProfileIdProvider, (_, _) => ++_modeChangeSeq);
     ref.listen(
       appSettingProvider.select((state) => state.showTrayTitle),
       (_, _) => _syncRuntimeTicker(),
@@ -88,6 +89,7 @@ class SetupAction extends _$SetupAction {
 
   Future<bool> fullSetup() async {
     if (!ref.read(initProvider)) return true;
+    ++_modeChangeSeq;
     ref.read(proxiesActionProvider.notifier).cancelDelayTests();
     ref.read(delayDataSourceProvider.notifier).value = {};
     final setupResult = applyProfile(force: true);
@@ -449,6 +451,7 @@ class SetupAction extends _$SetupAction {
       return;
     }
     final seq = ++_modeChangeSeq;
+    final originProfileId = ref.read(currentProfileIdProvider);
     ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(mode: mode));
@@ -460,40 +463,44 @@ class SetupAction extends _$SetupAction {
       if (unfoldSet.add(GroupName.GLOBAL.name)) {
         proxiesAction.updateCurrentUnfoldSet(unfoldSet);
       }
-      initialGlobalTarget = _resolveInitialGlobalTarget();
+      initialGlobalTarget = _resolveInitialGlobalTarget(
+        profileId: originProfileId,
+      );
     }
     debouncer.cancel(FunctionTag.updateConfig);
     unawaited(
       _applyModeImmediately(
         seq: seq,
         mode: mode,
+        originProfileId: originProfileId,
         initialGlobalTarget: initialGlobalTarget,
       ),
     );
   }
 
-  /// When entering Global mode for the first time, mihomo's built-in GLOBAL
-  /// group defaults to DIRECT. Bind it to the primary rule group or first real
-  /// proxy unless the user has explicitly selected an outbound for GLOBAL.
-  String? _resolveInitialGlobalTarget() {
-    final selectedMap = ref.read(selectedMapProvider);
-    final saved = selectedMap[GroupName.GLOBAL.name];
-    if (saved != null && saved.isNotEmpty) {
-      return null;
-    }
+  String _savedGlobalSelection(int profileId) {
+    final profile = ref.read(profilesProvider).getProfile(profileId);
+    return profile?.selectedMap[GroupName.GLOBAL.name] ?? '';
+  }
+
+  /// When entering Global mode, check what the Core actually confirmed for
+  /// GLOBAL. If the Core is still on DIRECT/builtin (or empty), re-apply a
+  /// still-valid saved proxy or pick the first live non-builtin outbound,
+  /// ignoring stale selections whose nodes were removed by a profile update.
+  String? _resolveInitialGlobalTarget({int? profileId}) {
     final groups = ref.read(groupsProvider);
     final globalGroup = groups.getGroup(GroupName.GLOBAL.name);
     if (globalGroup == null || globalGroup.all.isEmpty) {
       return null;
     }
     const builtins = {'DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'};
-    final current = globalGroup.now ?? '';
-    if (current.isNotEmpty && !builtins.contains(current)) {
-      return null;
-    }
+    final selectedMap = profileId != null
+        ? (ref.read(profilesProvider).getProfile(profileId)?.selectedMap ??
+              const <String, String>{})
+        : ref.read(selectedMapProvider);
     final globalNames = {for (final proxy in globalGroup.all) proxy.name};
     final groupsByName = {for (final group in groups) group.name: group};
-    String? resolveFinalOutbound(String name) {
+    String? resolveCoreFinalOutbound(String name) {
       var currentName = name;
       final visited = <String>{};
       for (var depth = 0; depth < 16; depth++) {
@@ -504,10 +511,7 @@ class SetupAction extends _$SetupAction {
         if (group == null) {
           return currentName;
         }
-        final selected = selectedMap[group.name];
-        final next = (selected != null && selected.isNotEmpty)
-            ? selected
-            : (group.now ?? '');
+        final next = group.now ?? '';
         if (next.isEmpty) {
           return null;
         }
@@ -516,11 +520,30 @@ class SetupAction extends _$SetupAction {
       return null;
     }
 
+    final coreNow = globalGroup.now ?? '';
+    if (coreNow.isNotEmpty && globalNames.contains(coreNow)) {
+      final resolvedCoreNow = resolveCoreFinalOutbound(coreNow);
+      if (resolvedCoreNow != null && !builtins.contains(resolvedCoreNow)) {
+        return null;
+      }
+    }
+
+    final saved = selectedMap[GroupName.GLOBAL.name] ?? '';
+    if (saved.isNotEmpty && globalNames.contains(saved)) {
+      if (builtins.contains(saved)) {
+        return null;
+      }
+      final resolvedSaved = resolveCoreFinalOutbound(saved);
+      if (resolvedSaved != null && !builtins.contains(resolvedSaved)) {
+        return saved;
+      }
+    }
+
     for (final group in groups) {
       if (group.hidden == false &&
           group.name != GroupName.GLOBAL.name &&
           globalNames.contains(group.name)) {
-        final resolved = resolveFinalOutbound(group.name);
+        final resolved = resolveCoreFinalOutbound(group.name);
         if (resolved == null || !builtins.contains(resolved)) {
           return group.name;
         }
@@ -528,7 +551,7 @@ class SetupAction extends _$SetupAction {
     }
     for (final proxy in globalGroup.all) {
       if (!builtins.contains(proxy.name)) {
-        final resolved = resolveFinalOutbound(proxy.name);
+        final resolved = resolveCoreFinalOutbound(proxy.name);
         if (resolved == null || !builtins.contains(resolved)) {
           return proxy.name;
         }
@@ -540,69 +563,75 @@ class SetupAction extends _$SetupAction {
   Future<void> _applyModeImmediately({
     required int seq,
     required Mode mode,
+    required int? originProfileId,
     String? initialGlobalTarget,
   }) async {
     if (ref.read(coreStatusProvider) != CoreStatus.connected) {
       return;
     }
+    bool isStale() =>
+        !ref.mounted ||
+        seq != _modeChangeSeq ||
+        ref.read(patchClashConfigProvider).mode != mode;
+    bool matchesOriginProfile() =>
+        ref.read(currentProfileIdProvider) == originProfileId;
+
     // Pin the GLOBAL outbound before flipping the Core into global mode so new
-    // connections never leak through DIRECT in between, and always yield to a
-    // manual selection made while the transition is in flight.
-    if (initialGlobalTarget != null && mode == Mode.global) {
-      final beforeSaved = ref.read(selectedMapProvider)[GroupName.GLOBAL.name];
-      if (beforeSaved == null || beforeSaved.isEmpty) {
-        try {
-          final result = await _core.changeProxy(
-            ChangeProxyParams(
-              groupName: GroupName.GLOBAL.name,
-              proxyName: initialGlobalTarget,
-            ),
-          );
-          if (!ref.mounted ||
-              seq != _modeChangeSeq ||
-              ref.read(patchClashConfigProvider).mode != mode) {
-            return;
-          }
-          final afterSaved =
-              ref.read(selectedMapProvider)[GroupName.GLOBAL.name];
-          if (afterSaved != null && afterSaved.isNotEmpty) {
-            if (afterSaved != initialGlobalTarget) {
-              debouncer.cancel((
-                FunctionTag.changeProxy,
-                GroupName.GLOBAL.name,
-              ));
-              await _core.changeProxy(
-                ChangeProxyParams(
-                  groupName: GroupName.GLOBAL.name,
-                  proxyName: afterSaved,
-                ),
-              );
-            }
-          } else if (result.message.isEmpty) {
-            ref
-                .read(profilesActionProvider.notifier)
-                .updateCurrentSelectedMap(
-                  GroupName.GLOBAL.name,
-                  initialGlobalTarget,
-                );
-          }
-        } catch (error) {
-          commonPrint.log(
-            'changeMode initial GLOBAL selection failed: $error',
-            logLevel: coreFailureLogLevel(error),
-          );
+    // connections never leak through DIRECT in between, bound strictly to the
+    // profile that started the switch, and always yield to a manual selection.
+    if (initialGlobalTarget != null &&
+        mode == Mode.global &&
+        originProfileId != null &&
+        matchesOriginProfile()) {
+      final beforeSaved = _savedGlobalSelection(originProfileId);
+      try {
+        final result = await _core.changeProxy(
+          ChangeProxyParams(
+            groupName: GroupName.GLOBAL.name,
+            proxyName: initialGlobalTarget,
+          ),
+        );
+        if (isStale() || !matchesOriginProfile()) {
+          return;
         }
+        final afterSaved = _savedGlobalSelection(originProfileId);
+        if (afterSaved != beforeSaved && afterSaved.isNotEmpty) {
+          if (afterSaved != initialGlobalTarget) {
+            debouncer.cancel((
+              FunctionTag.changeProxy,
+              GroupName.GLOBAL.name,
+            ));
+            await _core.changeProxy(
+              ChangeProxyParams(
+                groupName: GroupName.GLOBAL.name,
+                proxyName: afterSaved,
+              ),
+            );
+            if (isStale() || !matchesOriginProfile()) {
+              return;
+            }
+          }
+        } else if (result.message.isEmpty) {
+          ref
+              .read(profilesActionProvider.notifier)
+              .setSelection(
+                originProfileId,
+                GroupName.GLOBAL.name,
+                initialGlobalTarget,
+              );
+        }
+      } catch (error) {
+        commonPrint.log(
+          'changeMode initial GLOBAL selection failed: $error',
+          logLevel: coreFailureLogLevel(error),
+        );
       }
     }
-    if (!ref.mounted ||
-        seq != _modeChangeSeq ||
-        ref.read(patchClashConfigProvider).mode != mode) {
+    if (isStale() || !matchesOriginProfile()) {
       return;
     }
     await updateConfig();
-    if (!ref.mounted ||
-        seq != _modeChangeSeq ||
-        ref.read(patchClashConfigProvider).mode != mode) {
+    if (isStale() || !matchesOriginProfile()) {
       return;
     }
     if (ref.read(isStartProvider)) {
@@ -619,7 +648,7 @@ class SetupAction extends _$SetupAction {
         );
       }
     }
-    if (ref.mounted && seq == _modeChangeSeq) {
+    if (!isStale() && matchesOriginProfile()) {
       ref.read(routeTrackerProvider.notifier).markPicked();
     }
   }
