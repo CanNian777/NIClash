@@ -115,8 +115,27 @@ class AboutView extends ConsumerWidget {
               _buildLinkItem(
                 glyph: AppGlyphs.cpu,
                 title: appLocalizations.core,
-                url: 'https://github.com/chen08209/Clash.Meta/tree/FlClash',
-                label: 'github.com/chen08209/Clash.Meta',
+                url: 'https://github.com/MetaCubeX/mihomo',
+                label: 'github.com/MetaCubeX/mihomo',
+              ),
+              ListItem(
+                leading: const _GlyphBadge(glyph: AppGlyphs.send),
+                title: Text(
+                  Localizations.localeOf(
+                        context,
+                      ).languageCode.toLowerCase().startsWith('zh')
+                      ? '联系反馈'
+                      : 'Contact',
+                ),
+                subtitle: const Text(
+                  contactEmail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const GlyphIcon(AppGlyphs.copy),
+                onTap: () {
+                  unawaited(dialogs.copy(contactEmail));
+                },
               ),
             ],
           ),

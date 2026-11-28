@@ -84,8 +84,12 @@ flutter build windows --release --dart-define=APP_ENV=stable
 flutter build apk --release --split-per-abi --target-platform android-arm64 --dart-define=APP_ENV=stable
 ```
 
+## Feedback
+
+If you have any questions or issues, please contact [cannian984@gmail.com](mailto:cannian984@gmail.com).
+
 ## License & Acknowledgments
 
 - Released under the [GPL-3.0 License](LICENSE).
-- Built upon the [mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) core and derived from [FlClash](https://github.com/chen08209/FlClash).
+- Powered by the [mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) core.
 - NIClash is a local proxy client tool only and does not provide any proxy servers, nodes, or subscription services.

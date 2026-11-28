@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fl_clash/common/app_localizations.dart';
+import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/common/l10n_labels.dart';
 import 'package:fl_clash/common/request.dart';
@@ -257,6 +258,7 @@ void main() {
     expect(find.text('Telegram'), findsNothing);
     expect(find.text(currentAppLocalizations.otherContributors), findsNothing);
     expect(find.text(currentAppLocalizations.project), findsOneWidget);
+    expect(find.text(contactEmail), findsOneWidget);
     final hero = find.byWidgetPredicate(
       (widget) => widget.runtimeType.toString() == '_AboutHero',
     );
@@ -370,7 +372,19 @@ void main() {
 
     adapter.response.complete(
       ResponseBody.fromString(
-        jsonEncode({'tag_name': 'v0.0.0'}),
+        jsonEncode([
+          {
+            'tag_name': 'v0.0.0',
+            'draft': false,
+            'prerelease': false,
+            'assets': [
+              {'name': 'NIClash-0.0.0-windows-amd64-setup.exe'},
+              {'name': 'NIClash-0.0.0-android-arm64.apk'},
+              {'name': 'NIClash-0.0.0-macos-arm64.dmg'},
+              {'name': 'NIClash-0.0.0-linux-amd64.AppImage'},
+            ],
+          },
+        ]),
         200,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],

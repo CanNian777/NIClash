@@ -90,10 +90,10 @@ flutter build apk --release --split-per-abi --target-platform android-arm64 --da
 
 ## 问题反馈
 
-如遇到软件缺陷或有功能建议，请直接前往 [GitHub Issues](https://github.com/CanNian777/NIClash/issues) 提交反馈。
+如有问题请邮箱联系 [cannian984@gmail.com](mailto:cannian984@gmail.com)。
 
 ## 开源协议与致谢
 
 - NIClash 采用 [GPL-3.0](LICENSE) 开源协议发布。
-- 本项目基于 [mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) 内核及开源项目 [FlClash](https://github.com/chen08209/FlClash) 进行界面重构与功能定制。
+- 本项目基于 [mihomo (Clash.Meta)](https://github.com/MetaCubeX/mihomo) 内核进行界面设计与功能构建。
 - 本软件仅作为本地网络代理工具使用，不提供任何代理服务器、节点或订阅服务。

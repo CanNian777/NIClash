@@ -2,6 +2,29 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.12",
+      "tag": "v1.0.12",
+      "date": "2026-11-29",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "about-contact-email",
+              "scope": "about",
+              "text": "Add contact email (cannian984@gmail.com) with one-tap copy in the About page for both Windows and Android, and point the core link to MetaCubeX/mihomo"
+            },
+            {
+              "id": "android-independent-update-track",
+              "scope": "updater",
+              "text": "Bring per-OS release filtering to Android so Windows (windows-v*) and Android updates stay strictly separated"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.11",
       "tag": "windows-v1.0.11",
       "date": "2026-11-29",

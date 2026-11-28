@@ -1,7 +1,7 @@
 name: fl_clash
 description: NIClash - An iOS 26 Liquid Glass proxy client based on Clash.Meta (mihomo), open-source and ad-free.
 publish_to: 'none'
-version: 1.0.11+2026114906
+version: 1.0.12+2026114907
 environment:
   sdk: '>=3.10.0 <4.0.0'
   flutter: '>=3.50.0'
