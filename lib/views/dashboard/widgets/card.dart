@@ -532,6 +532,26 @@ class DashboardSwitchRow extends StatelessWidget {
     final colorScheme = context.colorScheme;
     final colors = DashboardColors.of(context);
     final glyphSize = iconSize * 0.5;
+    final compactWithAction = !showIcon && trailingAction != null;
+    final rowGap = compactWithAction ? 6.0 : _gap;
+    final trailingControls = trailingAction == null
+        ? DashboardSwitch(
+            value: value,
+            onChanged: onChanged,
+            semanticLabel: title,
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: compactWithAction ? 4.0 : 6.0,
+            children: [
+              trailingAction!,
+              DashboardSwitch(
+                value: value,
+                onChanged: onChanged,
+                semanticLabel: title,
+              ),
+            ],
+          );
     return DashboardBlock(
       radius: radius,
       color: color,
@@ -539,7 +559,7 @@ class DashboardSwitchRow extends StatelessWidget {
       onTap: onTap,
       semanticLabel: title,
       child: Row(
-        spacing: _gap,
+        spacing: rowGap,
         children: [
           if (showIcon)
             AnimatedSwitcher(
@@ -577,11 +597,14 @@ class DashboardSwitchRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: DashboardText.rowTitle(context),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    style: DashboardText.rowTitle(context),
+                  ),
                 ),
                 if (subtitle case final subtitle?)
                   Text(
@@ -593,12 +616,7 @@ class DashboardSwitchRow extends StatelessWidget {
               ],
             ),
           ),
-          ?trailingAction,
-          DashboardSwitch(
-            value: value,
-            onChanged: onChanged,
-            semanticLabel: title,
-          ),
+          trailingControls,
         ],
       ),
     );

@@ -3,6 +3,8 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/config/tun_settings_dialog.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
 import 'package:fl_clash/views/dashboard/widgets/network_takeover.dart';
@@ -12,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 import '../../helpers/host_scaffold.dart';
@@ -209,5 +212,48 @@ void main() {
 
     await pumpTile(200, TakeoverSwitch.tun);
     expect(find.byType(AetherIconBadge), findsNothing);
+  });
+
+  testWidgets('compact Chinese TUN tile keeps its label visible beside gear '
+      'and opens the settings dialog', (tester) async {
+    tester.view.physicalSize = const Size(1280, 880);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(
+          locale: Locale('zh'),
+          child: HostScaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 160,
+                height: 54,
+                child: DashboardDensityScope(
+                  density: DashboardDensity.compact,
+                  scale: 1,
+                  child: NetworkTakeoverTile(TakeoverSwitch.tun),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final titleFinder = find.text('虚拟网卡');
+    expect(titleFinder, findsOneWidget);
+    expect(tester.getSize(titleFinder).width, greaterThanOrEqualTo(36));
+    expect(tester.takeException(), isNull);
+
+    final gear = find.byGlyph(AppGlyphs.settings);
+    expect(gear, findsOneWidget);
+    await tester.tap(gear);
+    await tester.pumpAndSettle();
+    expect(find.byType(TunSettingsDialog), findsOneWidget);
   });
 }

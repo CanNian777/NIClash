@@ -83,13 +83,19 @@ class _TakeoverRow extends ConsumerWidget {
         : ref
               .read(patchClashConfigProvider.notifier)
               .update((state) => state.copyWith.tun(enable: value));
-    final trailingAction = !systemProxy && system.isDesktop
-        ? DashboardIconButton(
-            glyph: AppGlyphs.settings,
+    final hasSettingsAction = !systemProxy && system.isDesktop;
+    final trailingAction = hasSettingsAction
+        ? _TunSettingsButton(
+            compact: !showIcon,
             tooltip: appLocalizations.tun,
             onPressed: () => showTunSettingsDialog(context),
           )
         : null;
+    final effectivePadding = showIcon
+        ? metrics.padding
+        : hasSettingsAction
+        ? metrics.padding.copyWith(left: 12, right: 10)
+        : metrics.padding.copyWith(left: metrics.titleStart);
     return DashboardSwitchRow(
       glyph: systemProxy ? AppGlyphs.shuffle : AppGlyphs.vpn,
       title: title,
@@ -100,15 +106,49 @@ class _TakeoverRow extends ConsumerWidget {
           : null,
       value: value,
       iconSize: metrics.icon,
-      padding: showIcon
-          ? metrics.padding
-          : metrics.padding.copyWith(left: metrics.titleStart),
+      padding: effectivePadding,
       radius: metrics.radius,
       color: color,
       showIcon: showIcon,
       trailingAction: trailingAction,
       onTap: () => change(!value),
       onChanged: change,
+    );
+  }
+}
+
+class _TunSettingsButton extends StatelessWidget {
+  const _TunSettingsButton({
+    required this.compact,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final bool compact;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 24.0 : 30.0;
+    final iconSize = compact ? 15.0 : 17.0;
+    return Tooltip(
+      message: tooltip,
+      child: PressSurface(
+        fill: Colors.transparent,
+        shape: AppShape.circle,
+        onPressed: onPressed,
+        child: SizedBox.square(
+          dimension: size,
+          child: Center(
+            child: GlyphIcon(
+              AppGlyphs.settings,
+              size: iconSize,
+              color: context.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -144,7 +184,7 @@ class NetworkTakeoverCard extends StatelessWidget {
                 width: constraints.maxWidth,
                 iconSize: metrics.icon,
                 padding: metrics.padding,
-                extraReservedWidth: system.isDesktop ? 44 : 0,
+                extraReservedWidth: system.isDesktop ? 36 : 0,
                 titles: [
                   for (final kind in TakeoverSwitch.values)
                     _titleOf(context, kind),

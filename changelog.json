@@ -2,6 +2,24 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.11",
+      "tag": "windows-v1.0.11",
+      "date": "2026-11-29",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "compact-tun-tile-label-visibility",
+              "scope": "dashboard",
+              "text": "Fix the compact desktop TUN toggle tile clipping its label beside the settings gear button by tightening control spacing, scaling the label cleanly, and shrinking the gear trigger in compact tiles"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.10",
       "tag": "windows-v1.0.10",
       "date": "2026-11-29",
