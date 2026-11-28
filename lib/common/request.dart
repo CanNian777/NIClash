@@ -110,47 +110,56 @@ class Request {
   }
 
   /// Null when this build is current; throws when GitHub cannot be asked.
-  Future<Map<String, dynamic>?> checkForUpdate(UpdateChannel channel) async {
-    final release = await newestRelease(channel);
-    final remote = ReleaseVersion.tryParse(release['tag_name'] as String);
-    final installed = installedReleaseVersion(globalState.packageInfo.version);
+  Future<Map<String, dynamic>?> checkForUpdate(
+    UpdateChannel channel, {
+    ReleaseOs? targetOs,
+    String? installedVersion,
+  }) async {
+    final os = targetOs ?? resolveUpdateOs();
+    final release = await newestRelease(channel, targetOs: os);
+    final tag = release['tag_name'];
+    if (tag is! String || tag.isEmpty) return null;
+    final remote = ReleaseVersion.tryParse(tag);
+    final installed = installedReleaseVersion(
+      installedVersion ?? globalState.packageInfo.version,
+    );
     return remote != null && remote > installed ? release : null;
   }
 
-  Future<Map<String, dynamic>> newestRelease(UpdateChannel channel) {
-    return switch (channel) {
-      UpdateChannel.stable => latestRelease(),
-      UpdateChannel.pre => newestOfAllReleases(),
+  Future<Map<String, dynamic>> newestRelease(
+    UpdateChannel channel, {
+    ReleaseOs? targetOs,
+  }) async {
+    final release = switch (channel) {
+      UpdateChannel.stable => await _latestStableRelease(targetOs: targetOs),
+      UpdateChannel.pre => await newestOfAllReleases(targetOs: targetOs),
     };
+    return release ?? {'tag_name': ''};
+  }
+
+  Future<Map<String, dynamic>?> _latestStableRelease({
+    ReleaseOs? targetOs,
+  }) async {
+    final latest = await latestRelease();
+    if (targetOs == null || _releaseMatchesOs(latest, targetOs)) {
+      return latest;
+    }
+    return _newestListedRelease(targetOs: targetOs, stableOnly: true);
   }
 
   /// `releases/latest` never names a prerelease, so this reads the list. The
   /// feed answers without the hourly API quota but carries no release body,
   /// and holds only GitHub's ten newest entries, so each can be probed.
-  Future<Map<String, dynamic>> newestOfAllReleases() async {
+  Future<Map<String, dynamic>> newestOfAllReleases({
+    ReleaseOs? targetOs,
+  }) async {
     try {
-      for (var page = 1; page <= _releasePages; page++) {
-        final response = await dio.get<List<dynamic>>(
-          'https://api.github.com/repos/$repository/releases',
-          queryParameters: {'per_page': _releasesPerPage, 'page': page},
-          options: Options(responseType: ResponseType.json),
-        );
-        final listed = response.data!;
-        final releases = {
-          for (final release in listed)
-            if (release case {'draft': false, 'tag_name': final String tag})
-              tag: release as Map<String, dynamic>,
-        };
-        for (final tag in _candidates(releases.keys)) {
-          if (releases[tag] case {
-            'assets': final List<dynamic> assets,
-          } when _namesChecksums(assets, tag)) {
-            return releases[tag]!;
-          }
-        }
-        if (listed.length < _releasesPerPage) {
-          break;
-        }
+      final matched = await _newestListedRelease(
+        targetOs: targetOs,
+        stableOnly: false,
+      );
+      if (matched != null) {
+        return matched;
       }
       throw FormatException('No ${appReleaseLine.name} release in the list');
     } on DioException catch (error) {
@@ -167,6 +176,60 @@ class Request {
       if (await _hasChecksums(tag)) return {'tag_name': tag};
     }
     throw FormatException('No ${appReleaseLine.name} release in the feed');
+  }
+
+  Future<Map<String, dynamic>?> _newestListedRelease({
+    required ReleaseOs? targetOs,
+    required bool stableOnly,
+  }) async {
+    for (var page = 1; page <= _releasePages; page++) {
+      final response = await dio.get<List<dynamic>>(
+        'https://api.github.com/repos/$repository/releases',
+        queryParameters: {'per_page': _releasesPerPage, 'page': page},
+        options: Options(responseType: ResponseType.json),
+      );
+      final listed = response.data!;
+      final releases = {
+        for (final release in listed)
+          if (release case {
+                'draft': false,
+                'tag_name': final String tag,
+              } when !stableOnly || release['prerelease'] != true)
+            tag: release as Map<String, dynamic>,
+      };
+      for (final tag in _candidates(releases.keys)) {
+        final candidate = releases[tag];
+        if (candidate case {'assets': final List<dynamic> assets}
+            when _namesChecksums(assets, tag) &&
+                (targetOs == null || _releaseMatchesOs(candidate, targetOs))) {
+          return candidate;
+        }
+      }
+      if (listed.length < _releasesPerPage) {
+        break;
+      }
+    }
+    return null;
+  }
+
+  bool _releaseMatchesOs(Map<String, dynamic> release, ReleaseOs os) {
+    final assets = release['assets'];
+    if (assets is! List || assets.isEmpty) {
+      return true;
+    }
+    final names = [
+      for (final asset in assets)
+        if (asset case {'name': final String name}) name,
+    ];
+    final hasAnyPlatformAsset = names.any(
+      (name) => ReleaseOs.values.any(
+        (candidateOs) => name.contains('-${candidateOs.name}-'),
+      ),
+    );
+    if (!hasAnyPlatformAsset) {
+      return true;
+    }
+    return names.any((name) => name.contains('-${os.name}-'));
   }
 
   Iterable<String> _candidates(Iterable<String> tags) =>
@@ -289,6 +352,17 @@ Future<T> _releaseFile<T>(String name, Future<T> Function() fetch) async {
 }
 
 final request = Request();
+
+ReleaseOs? _currentReleaseOs() {
+  if (Platform.isWindows) return ReleaseOs.windows;
+  if (Platform.isAndroid) return ReleaseOs.android;
+  if (Platform.isMacOS) return ReleaseOs.macos;
+  if (Platform.isLinux) return ReleaseOs.linux;
+  return null;
+}
+
+@visibleForTesting
+ReleaseOs? Function() resolveUpdateOs = _currentReleaseOs;
 
 final _feedLink = RegExp(r'<link\b[^>]*\bhref="([^"]+)"');
 

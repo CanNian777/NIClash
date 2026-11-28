@@ -2129,12 +2129,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String coreBlockedByPolicyTip(Object code) {
-    return 'Windows에서 FlClashCore.exe 실행을 거부했습니다(오류 $code). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 NIClash를 허용하거나 정책을 끈 후 다시 시도하세요.';
+    return 'Windows에서 NIClashCore.exe 실행을 거부했습니다(오류 $code). Smart App Control이나 AppLocker와 같은 앱 제어 정책이 서명되지 않은 프로그램을 차단합니다. 해당 정책에서 NIClash를 허용하거나 정책을 끈 후 다시 시도하세요.';
   }
 
   @override
   String get coreBlockedBySmartAppControlTip =>
-      '서명되지 않아 Windows Smart App Control이 FlClashCore.exe를 차단했습니다. Windows 보안 → 앱 및 브라우저 컨트롤 → Smart App Control 설정에서 끔을 선택한 후 NIClash를 다시 시작하세요. Smart App Control은 Windows를 다시 설치하지 않으면 다시 켤 수 없습니다.';
+      '서명되지 않아 Windows Smart App Control이 NIClashCore.exe를 차단했습니다. Windows 보안 → 앱 및 브라우저 컨트롤 → Smart App Control 설정에서 끔을 선택한 후 NIClash를 다시 시작하세요. Smart App Control은 Windows를 다시 설치하지 않으면 다시 켤 수 없습니다.';
 
   @override
   String get hideFromList => '목록에서 숨기기';

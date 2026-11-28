@@ -2,6 +2,39 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.9",
+      "tag": "v1.0.9",
+      "date": "2026-11-28",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "desktop-tun-ipv6-dns-route",
+              "scope": "windows",
+              "text": "Stop excluding fc00::/7 on desktop TUN private-route bypass so sing-tun's IPv6 DNS resolver (fdfe:dcba:9876::2:53) remains reachable for dual-stack developer and agent CLI tools"
+            },
+            {
+              "id": "tun-dns-hijack-and-fakeip6",
+              "scope": "core",
+              "text": "Include tcp://any:53 in default tun.dns-hijack, auto-populate dns.fake-ip-range6 (2001:2::0/64) when IPv6 fake-ip is enabled without a pool, and default fresh Windows installs to the mixed TUN stack"
+            },
+            {
+              "id": "rename-core-and-helper-processes",
+              "scope": "windows",
+              "text": "Rename background core and helper processes/services to NIClashCore and NIClashHelperService across runtime, IPC pipes, registry keys, and installer, with automatic cleanup of legacy FlClashHelperService"
+            },
+            {
+              "id": "platform-scoped-update-check",
+              "scope": "updater",
+              "text": "Filter in-app update checks by current OS release assets so Windows and Android updates can be published independently without cross-platform prompts"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.8",
       "tag": "v1.0.8",
       "date": "2026-11-28",

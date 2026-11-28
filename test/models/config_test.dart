@@ -1322,6 +1322,13 @@ void main() {
       );
     });
 
+    test('a fresh Windows config defaults TUN stack to mixed', () {
+      expect(
+        Config.realFromJson(null).patchClashConfig.tun.stack,
+        Platform.isWindows ? TunStack.mixed : TunStack.mips,
+      );
+    });
+
     test('a saved bypass list is kept as saved', () {
       final config = Config.realFromJson({
         'themeProps': const ThemeProps().toJson(),

@@ -48,6 +48,12 @@ final List<String> platformDefaultBypassDomain = system.isWindows
     ? const [...defaultBypassDomain, windowsLocalBypass]
     : defaultBypassDomain;
 
+/// Windows `sing-tun` defaults to `mixed` (system TCP + gVisor UDP) for better
+/// compatibility with HTTP/2, gRPC and streaming agent clients.
+final TunStack platformDefaultTunStack = system.isWindows
+    ? TunStack.mixed
+    : TunStack.mips;
+
 /// `%mixed-port%` is replaced with the mixed port when the script is served.
 const defaultPacScript = '''function FindProxyForURL(url, host) {
   if (isPlainHostName(host)) {
@@ -568,6 +574,9 @@ abstract class Config with _$Config {
           dashboardWidgets: platformDefaultDashboardWidgets,
         ),
         networkProps: NetworkProps(bypassDomain: platformDefaultBypassDomain),
+        patchClashConfig: PatchClashConfig(
+          tun: Tun(stack: platformDefaultTunStack),
+        ),
       );
     }
     return Config.fromJson(json);

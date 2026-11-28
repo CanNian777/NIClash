@@ -257,7 +257,7 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   if (data.bypassPrivateRoute) {
     tun['route-exclude-address'] = [
       if (tun['route-exclude-address'] case final List routes) ...routes,
-      ...privateRouteAddress,
+      ...desktopPrivateRouteAddress,
     ];
   }
   if (data.defaultTunDnsMode case final mode?
@@ -356,6 +356,18 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
     rawDns,
     overrides.dns.overrideJson(overrides.dnsOverrideKeys),
   );
+  // When IPv6 fake-ip is active without an explicit IPv6 pool, mihomo leaves
+  // fakePool6 nil and replies with empty AAAA records; populate a safe RFC 5180
+  // pool unless the profile or user override already specified one.
+  final fakeIpRange6 = rawDns['fake-ip-range6'];
+  if (rawDns['enable'] == true &&
+      rawDns['ipv6'] == true &&
+      rawDns['enhanced-mode'] == 'fake-ip' &&
+      !overrides.dnsOverrideKeys.contains(DnsOverrideKey.fakeIpRange6) &&
+      (fakeIpRange6 == null ||
+          (fakeIpRange6 is String && fakeIpRange6.trim().isEmpty))) {
+    rawDns['fake-ip-range6'] = defaultFakeIpRange6;
+  }
   mitm.network.applyToDns(rawDns);
   rawConfig['dns'] = rawDns;
   final ntpOverride = overrides.ntp.overrideJson(overrides.ntpOverrideKeys);

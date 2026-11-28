@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.9 (2026-11-28) — Windows 专属更新
+
+- 修复 Windows TUN 模式下开启「绕过私有路由」误将 `fc00::/7` 写入 `route-exclude-address` 导致 TUN 自身 IPv6 DNS（`fdfe:dcba:9876::2:53`）路由黑洞，造成 Codex、Antigravity 等 Agent / CLI 工具无法连接的问题
+- 默认 `tun.dns-hijack` 补全为 `any:53` 与 `tcp://any:53`，并在订阅启用 IPv6 Fake-IP 但未指定 `fake-ip-range6` 时自动注入 `2001:2::0/64`，同时将 Windows 初始默认 TUN 堆栈调整为 `mixed`，提升 gRPC / HTTP/2 / 流式请求兼容性
+- 彻底将内核与提权后台服务进程重命名为 `NIClashCore.exe` 与 `NIClashHelperService.exe`（同步更新 Windows 服务名、Named Pipe、注册表端口键与锁文件），安装与授权时自动卸载清理旧版 `FlClashHelperService` 及残留二进制
+- 应用内检查更新新增按当前平台过滤发布资产机制，后续 Windows 与 Android APK 彻底独立推送、互不干扰（本次仅发布 Windows 安装版与便携版，Android 端保持 `v1.0.8` 无需更新）
+
 ## v1.0.8 (2026-11-28)
 
 - 正式推出 **NIClash Windows 桌面版**（提供安装版 `.exe` 与便携版 `.zip`），全面适配 `NIClash` 应用图标、4 状态系统托盘图标（空闲 / 运行 / TUN / 安全模式）、无边框液态玻璃品牌顶栏、协议关联及应用内自动更新

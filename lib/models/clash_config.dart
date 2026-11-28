@@ -55,7 +55,8 @@ const congestionControllers = [
   'bbr',
   'bbr3',
 ];
-const defaultDnsHijack = ['any:53'];
+const defaultDnsHijack = ['any:53', 'tcp://any:53'];
+const defaultFakeIpRange6 = '2001:2::0/64';
 const defaultTunUdpTimeout = 300;
 
 const privateRouteAddress = [
@@ -68,6 +69,24 @@ const privateRouteAddress = [
   '224.0.0.0/4',
   '255.255.255.255/32',
   'fc00::/7',
+  'fe80::/10',
+  'ff00::/8',
+];
+
+/// Desktop `sing-tun` assigns `fdfe:dcba:9876::1/126` (inside `fc00::/7`) to
+/// the TUN adapter and registers `fdfe:dcba:9876::2:53` as the system IPv6 DNS
+/// resolver. Excluding `fc00::/7` on desktop routes blackholes that IPv6 DNS
+/// server for dual-stack developer tools, so desktop private-route bypass keeps
+/// ULA routable through TUN while bypassing link-local and multicast IPv6.
+const desktopPrivateRouteAddress = [
+  '0.0.0.0/8',
+  '10.0.0.0/8',
+  '127.0.0.0/8',
+  '169.254.0.0/16',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  '224.0.0.0/4',
+  '255.255.255.255/32',
   'fe80::/10',
   'ff00::/8',
 ];

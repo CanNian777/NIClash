@@ -23,7 +23,8 @@ use windows_service::{
     service_manager::{ServiceManager, ServiceManagerAccess},
 };
 
-const SERVICE_NAME: &str = "FlClashHelperService";
+const SERVICE_NAME: &str = "NIClashHelperService";
+const LEGACY_SERVICE_NAME: &str = "FlClashHelperService";
 const SERVICE_TYPE: ServiceType = ServiceType::OWN_PROCESS;
 const SERVICE_OPERATION_TIMEOUT: Duration = Duration::from_secs(10);
 const SERVICE_POLL_INTERVAL: Duration = Duration::from_millis(100);
@@ -152,9 +153,10 @@ fn install_service(owner_pid: u32) -> Result<()> {
         ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE,
     )
     .context("open Windows service manager")?;
+    let executable_path = std::env::current_exe().context("resolve helper executable path")?;
+    remove_legacy_service_in_same_dir(&manager, &executable_path);
     remove_existing_service(&manager)?;
 
-    let executable_path = std::env::current_exe().context("resolve helper executable path")?;
     let service_info = ServiceInfo {
         name: OsString::from(SERVICE_NAME),
         display_name: OsString::from(SERVICE_NAME),
@@ -201,7 +203,41 @@ fn crash_recovery() -> ServiceFailureActions {
 fn uninstall_service() -> Result<()> {
     let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)
         .context("open Windows service manager")?;
+    if let Ok(executable_path) = std::env::current_exe() {
+        remove_legacy_service_in_same_dir(&manager, &executable_path);
+    }
     remove_existing_service(&manager)
+}
+
+fn remove_legacy_service_in_same_dir(manager: &ServiceManager, current_exe: &std::path::Path) {
+    let access = ServiceAccess::QUERY_CONFIG
+        | ServiceAccess::QUERY_STATUS
+        | ServiceAccess::STOP
+        | ServiceAccess::DELETE;
+    let Ok(service) = manager.open_service(LEGACY_SERVICE_NAME, access) else {
+        return;
+    };
+    let should_remove = match service.query_config() {
+        Ok(config) => {
+            let legacy_exe = &config.executable_path;
+            !legacy_exe.exists()
+                || (legacy_exe.parent().is_some()
+                    && current_exe.parent().is_some()
+                    && legacy_exe
+                        .parent()
+                        .unwrap()
+                        .to_string_lossy()
+                        .eq_ignore_ascii_case(&current_exe.parent().unwrap().to_string_lossy()))
+        }
+        Err(_) => false,
+    };
+    if !should_remove {
+        return;
+    }
+    let _ = stop_service(&service);
+    let _ = service.delete();
+    drop(service);
+    let _ = wait_for_service_deletion(manager, LEGACY_SERVICE_NAME);
 }
 
 fn remove_existing_service(manager: &ServiceManager) -> Result<()> {
@@ -210,7 +246,7 @@ fn remove_existing_service(manager: &ServiceManager) -> Result<()> {
         Ok(service) => service,
         Err(error) if has_error_code(&error, ERROR_SERVICE_DOES_NOT_EXIST) => return Ok(()),
         Err(error) if has_error_code(&error, ERROR_SERVICE_MARKED_FOR_DELETE) => {
-            return wait_for_deletion(manager)
+            return wait_for_service_deletion(manager, SERVICE_NAME)
         }
         Err(error) => return Err(error).context("open existing helper service"),
     };
@@ -224,7 +260,7 @@ fn remove_existing_service(manager: &ServiceManager) -> Result<()> {
         }
     }
     drop(service);
-    wait_for_deletion(manager)
+    wait_for_service_deletion(manager, SERVICE_NAME)
 }
 
 fn stop_service(service: &Service) -> Result<()> {
@@ -254,10 +290,10 @@ fn stop_service(service: &Service) -> Result<()> {
     }
 }
 
-fn wait_for_deletion(manager: &ServiceManager) -> Result<()> {
+fn wait_for_service_deletion(manager: &ServiceManager, service_name: &str) -> Result<()> {
     let started_at = Instant::now();
     loop {
-        match manager.open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS) {
+        match manager.open_service(service_name, ServiceAccess::QUERY_STATUS) {
             Err(error) if has_error_code(&error, ERROR_SERVICE_DOES_NOT_EXIST) => return Ok(()),
             Err(error) if !has_error_code(&error, ERROR_SERVICE_MARKED_FOR_DELETE) => {
                 return Err(error).context("check helper service deletion")

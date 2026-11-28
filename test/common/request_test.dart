@@ -424,6 +424,60 @@ void main() {
         throwsA(isA<DioException>()),
       );
     });
+
+    test(
+      'checkForUpdate skips releases that do not ship assets for the current OS',
+      () async {
+        Map<String, Object> windowsRelease(String tag) => {
+          'tag_name': tag,
+          'draft': false,
+          'prerelease': false,
+          'assets': [
+            {'name': updateChecksumsName(tag)},
+            {
+              'name':
+                  '$releaseFilePrefix-${releaseVersionOfTag(tag)}-windows-amd64-setup.exe',
+            },
+          ],
+        };
+        Map<String, Object> androidRelease(String tag) => {
+          'tag_name': tag,
+          'draft': false,
+          'prerelease': false,
+          'assets': [
+            {'name': updateChecksumsName(tag)},
+            {
+              'name':
+                  '$releaseFilePrefix-${releaseVersionOfTag(tag)}-android-arm64.apk',
+            },
+          ],
+        };
+        final request = requestAnswering({
+          '$api/latest': () => json(windowsRelease('v1.0.9')),
+          api: () => json([
+            windowsRelease('v1.0.9'),
+            androidRelease('v1.0.8'),
+          ]),
+        });
+
+        expect(
+          await request.checkForUpdate(
+            UpdateChannel.stable,
+            targetOs: ReleaseOs.android,
+            installedVersion: '1.0.8',
+          ),
+          isNull,
+        );
+        expect(
+          (await request.checkForUpdate(
+            UpdateChannel.stable,
+            targetOs: ReleaseOs.windows,
+            installedVersion: '1.0.8',
+          ))?['tag_name'],
+          'v1.0.9',
+        );
+      },
+    );
   });
 
   test('releaseTagsOfFeed reads every entry and decodes the tag', () {

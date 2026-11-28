@@ -17,7 +17,7 @@ const _overrides = ProfileOverrides(
   },
 );
 
-Future<YamlMap> _tunOf({
+Future<YamlMap> _configOf({
   required Map<String, dynamic> rawConfig,
   ProfileOverrides overrides = _overrides,
   bool bypassPrivateRoute = false,
@@ -39,7 +39,21 @@ Future<YamlMap> _tunOf({
       defaultUA: 'FlClash-Test',
     ),
   );
-  final config = loadYaml(result.yaml) as YamlMap;
+  return loadYaml(result.yaml) as YamlMap;
+}
+
+Future<YamlMap> _tunOf({
+  required Map<String, dynamic> rawConfig,
+  ProfileOverrides overrides = _overrides,
+  bool bypassPrivateRoute = false,
+  String? defaultTunDnsMode,
+}) async {
+  final config = await _configOf(
+    rawConfig: rawConfig,
+    overrides: overrides,
+    bypassPrivateRoute: bypassPrivateRoute,
+    defaultTunDnsMode: defaultTunDnsMode,
+  );
   return config['tun'] as YamlMap;
 }
 
@@ -108,11 +122,12 @@ void main() {
     );
 
     expect(tun['dns-hijack'], defaultDnsHijack);
+    expect(tun['dns-hijack'], containsAll(['any:53', 'tcp://any:53']));
     expect(picked['dns-hijack'], ['tcp://any:53']);
   });
 
   test(
-    'excludes private ranges after the routes the profile excludes',
+    'excludes desktop private ranges without blackholing TUN IPv6 ULA',
     () async {
       final tun = await _tunOf(
         rawConfig: {
@@ -126,8 +141,45 @@ void main() {
 
       expect(tun['route-exclude-address'], [
         '100.64.0.0/10',
-        ...privateRouteAddress,
+        ...desktopPrivateRouteAddress,
       ]);
+      expect(tun['route-exclude-address'], isNot(contains('fc00::/7')));
+    },
+  );
+
+  test(
+    'fills default fake-ip-range6 for IPv6 fake-ip unless overridden',
+    () async {
+      final filled = await _configOf(
+        rawConfig: {
+          'dns': {'enable': true, 'ipv6': true, 'enhanced-mode': 'fake-ip'},
+        },
+        overrides: const ProfileOverrides(),
+      );
+      final kept = await _configOf(
+        rawConfig: {
+          'dns': {
+            'enable': true,
+            'ipv6': true,
+            'enhanced-mode': 'fake-ip',
+            'fake-ip-range6': 'fc00::/18',
+          },
+        },
+        overrides: const ProfileOverrides(),
+      );
+      final cleared = await _configOf(
+        rawConfig: {
+          'dns': {'enable': true, 'ipv6': true, 'enhanced-mode': 'fake-ip'},
+        },
+        overrides: const ProfileOverrides(
+          dns: Dns(fakeIpRange6: ''),
+          dnsOverrideKeys: {DnsOverrideKey.fakeIpRange6},
+        ),
+      );
+
+      expect((filled['dns'] as YamlMap)['fake-ip-range6'], defaultFakeIpRange6);
+      expect((kept['dns'] as YamlMap)['fake-ip-range6'], 'fc00::/18');
+      expect((cleared['dns'] as YamlMap)['fake-ip-range6'], '');
     },
   );
 

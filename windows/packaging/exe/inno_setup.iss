@@ -55,8 +55,7 @@ begin
   end;
 end;
 
-// FlClash and FlClash rs ship processes of the same names, so a name alone
-// would also end the other installation's.
+// Match processes strictly by install directory so other installations are untouched.
 procedure KillProcesses;
 var
   AppDir: String;
@@ -65,7 +64,7 @@ begin
   AppDir := AddBackslash(ExpandConstant('{app}'));
   StringChangeEx(AppDir, '''', '''''', True);
   Exec('powershell.exe',
-    '-NoProfile -NonInteractive -Command "Get-Process -Name NIClash,FlClash,FlClashCore,FlClashHelperService -ErrorAction SilentlyContinue | ' +
+    '-NoProfile -NonInteractive -Command "Get-Process -Name NIClash,NIClashCore,NIClashHelperService,FlClash,FlClashCore,FlClashHelperService -ErrorAction SilentlyContinue | ' +
     'Where-Object { $_.Path -and $_.Path.StartsWith(''' + AppDir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
@@ -73,12 +72,35 @@ end;
 procedure UnregisterHelperService;
 var
   HelperPath: String;
+  LegacyHelperPath: String;
   ResultCode: Integer;
 begin
-  HelperPath := ExpandConstant('{app}\\FlClashHelperService.exe');
+  HelperPath := ExpandConstant('{app}\\NIClashHelperService.exe');
   if FileExists(HelperPath) then
   begin
     Exec(HelperPath, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+  LegacyHelperPath := ExpandConstant('{app}\\FlClashHelperService.exe');
+  if FileExists(LegacyHelperPath) then
+  begin
+    Exec(LegacyHelperPath, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+end;
+
+procedure RemoveLegacyBinaries;
+var
+  LegacyCorePath: String;
+  LegacyHelperPath: String;
+begin
+  LegacyCorePath := ExpandConstant('{app}\\FlClashCore.exe');
+  if FileExists(LegacyCorePath) then
+  begin
+    DeleteFile(LegacyCorePath);
+  end;
+  LegacyHelperPath := ExpandConstant('{app}\\FlClashHelperService.exe');
+  if FileExists(LegacyHelperPath) then
+  begin
+    DeleteFile(LegacyHelperPath);
   end;
 end;
 
@@ -128,6 +150,7 @@ begin
   WaitForUpdatingApp;
   UnregisterHelperService;
   KillProcesses;
+  RemoveLegacyBinaries;
   Result := '';
 end;
 
