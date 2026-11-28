@@ -250,9 +250,9 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   final tun = {
     if (rawConfig['tun'] is Map) ...rawConfig['tun'] as Map,
     'dns-hijack': defaultDnsHijack,
+    'auto-detect-interface': true,
     ...overrides.tun.overrideJson(overrides.tunOverrideKeys),
     ...realPatchConfig.tun.coreJson,
-    'auto-detect-interface': true,
   };
   if (data.bypassPrivateRoute) {
     tun['route-exclude-address'] = [

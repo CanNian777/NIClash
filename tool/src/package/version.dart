@@ -89,6 +89,10 @@ Future<String?> _tagAtHead(String root) async {
     'HEAD',
     '--list',
     'v*',
+    'windows-v*',
+    'android-v*',
+    'macos-v*',
+    'linux-v*',
     '--sort=-v:refname',
   ], workingDirectory: root);
   return tags.isEmpty ? null : tags.split('\n').first.trim();

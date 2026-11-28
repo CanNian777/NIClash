@@ -453,9 +453,9 @@ void main() {
           ],
         };
         final request = requestAnswering({
-          '$api/latest': () => json(windowsRelease('v1.0.9')),
+          '$api/latest': () => json(androidRelease('v1.0.8')),
           api: () => json([
-            windowsRelease('v1.0.9'),
+            windowsRelease('windows-v1.0.10'),
             androidRelease('v1.0.8'),
           ]),
         });
@@ -474,7 +474,15 @@ void main() {
             targetOs: ReleaseOs.windows,
             installedVersion: '1.0.8',
           ))?['tag_name'],
-          'v1.0.9',
+          'windows-v1.0.10',
+        );
+        expect(
+          await request.checkForUpdate(
+            UpdateChannel.stable,
+            targetOs: ReleaseOs.windows,
+            installedVersion: '1.0.10',
+          ),
+          isNull,
         );
       },
     );

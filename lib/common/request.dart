@@ -140,11 +140,45 @@ class Request {
   Future<Map<String, dynamic>?> _latestStableRelease({
     ReleaseOs? targetOs,
   }) async {
-    final latest = await latestRelease();
-    if (targetOs == null || _releaseMatchesOs(latest, targetOs)) {
-      return latest;
+    if (targetOs == null) {
+      return latestRelease();
     }
-    return _newestListedRelease(targetOs: targetOs, stableOnly: true);
+    try {
+      final matched = await _newestListedRelease(
+        targetOs: targetOs,
+        stableOnly: true,
+      );
+      if (matched != null) {
+        return matched;
+      }
+      return null;
+    } on DioException catch (error) {
+      commonPrint.log(
+        'stable release list API failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+    }
+    try {
+      final response = await dio.get<String>(
+        'https://github.com/$repository/releases.atom',
+        options: Options(responseType: ResponseType.plain),
+      );
+      for (final tag in _candidates(
+        releaseTagsOfFeed(response.data ?? ''),
+        targetOs: targetOs,
+      )) {
+        final parsed = ReleaseVersion.tryParse(tag);
+        if (parsed == null || parsed.isPrerelease) continue;
+        if (await _hasChecksums(tag)) return {'tag_name': tag};
+      }
+    } on DioException catch (error) {
+      commonPrint.log(
+        'stable release feed fallback failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+    }
+    final latest = await latestRelease();
+    return _releaseMatchesOs(latest, targetOs) ? latest : null;
   }
 
   /// `releases/latest` never names a prerelease, so this reads the list. The
@@ -172,7 +206,10 @@ class Request {
       'https://github.com/$repository/releases.atom',
       options: Options(responseType: ResponseType.plain),
     );
-    for (final tag in _candidates(releaseTagsOfFeed(response.data ?? ''))) {
+    for (final tag in _candidates(
+      releaseTagsOfFeed(response.data ?? ''),
+      targetOs: targetOs,
+    )) {
       if (await _hasChecksums(tag)) return {'tag_name': tag};
     }
     throw FormatException('No ${appReleaseLine.name} release in the feed');
@@ -197,7 +234,7 @@ class Request {
               } when !stableOnly || release['prerelease'] != true)
             tag: release as Map<String, dynamic>,
       };
-      for (final tag in _candidates(releases.keys)) {
+      for (final tag in _candidates(releases.keys, targetOs: targetOs)) {
         final candidate = releases[tag];
         if (candidate case {'assets': final List<dynamic> assets}
             when _namesChecksums(assets, tag) &&
@@ -213,6 +250,13 @@ class Request {
   }
 
   bool _releaseMatchesOs(Map<String, dynamic> release, ReleaseOs os) {
+    final tag = release['tag_name'];
+    if (tag is String) {
+      final tagOs = releaseTagOs(tag);
+      if (tagOs != null) {
+        return tagOs == os;
+      }
+    }
     final assets = release['assets'];
     if (assets is! List || assets.isEmpty) {
       return true;
@@ -232,8 +276,14 @@ class Request {
     return names.any((name) => name.contains('-${os.name}-'));
   }
 
-  Iterable<String> _candidates(Iterable<String> tags) =>
-      releaseTagsNewestFirst(tags, appReleaseLine).where(namesReleaseFiles);
+  Iterable<String> _candidates(
+    Iterable<String> tags, {
+    ReleaseOs? targetOs,
+  }) => releaseTagsNewestFirst(
+    tags,
+    appReleaseLine,
+    targetOs: targetOs,
+  ).where(namesReleaseFiles);
 
   bool _namesChecksums(List<dynamic> assets, String tag) {
     final name = updateChecksumsName(tag);

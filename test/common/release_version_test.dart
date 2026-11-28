@@ -60,6 +60,12 @@ void main() {
 
     test('accepts a version without the v and rejects what is no tag', () {
       expect(_v('1.2.3').compareTo(_v('v1.2.3')), 0);
+      expect(_v('windows-v1.0.10').compareTo(_v('v1.0.10')), 0);
+      expect(
+        installedReleaseVersion('1.0.10', builtTag: 'windows-v1.0.10')
+            .toString(),
+        'v1.0.10',
+      );
       expect(ReleaseVersion.tryParse('latest'), isNull);
       expect(ReleaseVersion.tryParse('v1.2'), isNull);
       expect(ReleaseVersion.tryParse('v1.2.3+build.1'), isNull);

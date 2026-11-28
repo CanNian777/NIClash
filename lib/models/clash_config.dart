@@ -58,6 +58,7 @@ const congestionControllers = [
 const defaultDnsHijack = ['any:53', 'tcp://any:53'];
 const defaultFakeIpRange6 = '2001:2::0/64';
 const defaultTunUdpTimeout = 300;
+const tunDnsModes = ['', 'disabled', 'native', 'hijack'];
 
 const privateRouteAddress = [
   '0.0.0.0/8',
@@ -1163,6 +1164,7 @@ abstract class Tun with _$Tun {
     @Default(false) bool enable,
     @Default(appName) String device,
     @Default(TunStack.mips) TunStack stack,
+    @Default(true) @JsonKey(name: 'auto-route') bool autoRoute,
     @JsonKey(name: 'route-address') @Default([]) List<String> routeAddress,
     @JsonKey(fromJson: _mtuFromJson) @Default(defaultTunMtu) int mtu,
     @JsonKey(
@@ -1226,8 +1228,8 @@ extension TunExt on Tun {
   Map<String, Object?> get coreJson {
     final json = toJson();
     return {
-      for (final key in const ['enable', 'device', 'stack']) key: json[key],
-      'auto-route': true,
+      for (final key in const ['enable', 'device', 'stack', 'auto-route'])
+        key: json[key],
     };
   }
 }
@@ -1580,6 +1582,10 @@ extension NtpOverrideExt on Ntp {
 @freezed
 abstract class ProfileTun with _$ProfileTun {
   const factory ProfileTun({
+    @Default('') @JsonKey(name: 'dns-mode') String dnsMode,
+    @Default(true)
+    @JsonKey(name: 'auto-detect-interface')
+    bool autoDetectInterface,
     @Default(defaultTunMtu) int mtu,
     @Default(defaultCongestionController)
     @JsonKey(name: 'congestion-controller')

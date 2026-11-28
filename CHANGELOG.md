@@ -1,5 +1,10 @@
 # Changelog
 
+## windows-v1.0.10 (2026-11-29) — Windows 独立版本轨道
+
+- 新增 **液态玻璃「虚拟网卡模式」专属设置弹窗**：可直接在仪表盘「虚拟网卡」开关旁齿轮图标或「网络设置 → 虚拟网卡模式设置」一键打开，一站式配置 TUN 模式堆栈（`System` / `GVisor` / `Mixed` / `Mips`）、DNS 模式（`Auto` / `Disabled` / `Native` / `Hijack`，附模式说明）、虚拟网卡名称、自动设置全局路由、严格路由、自动选择流量出口接口、DNS 劫持、MTU 及排除自定义网段（支持列表新建与代码批量编辑、CIDR 校验及一键重置默认值）
+- 彻底升级双端独立版本发布轨道：Windows 版采用独立 `windows-v*` 标签且不再覆盖仓库全局 `Latest`（`Latest` 保留给 Android 端），并升级应用内更新器按平台独立识别版本与资产，确保 Android 手机版绝不再收到 Windows 版本的更新提示
+
 ## v1.0.9 (2026-11-28) — Windows 专属更新
 
 - 修复 Windows TUN 模式下开启「绕过私有路由」误将 `fc00::/7` 写入 `route-exclude-address` 导致 TUN 自身 IPv6 DNS（`fdfe:dcba:9876::2:53`）路由黑洞，造成 Codex、Antigravity 等 Agent / CLI 工具无法连接的问题

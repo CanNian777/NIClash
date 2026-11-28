@@ -7,8 +7,10 @@ import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/views/config/tun.dart';
+import 'package:fl_clash/views/config/tun_settings_dialog.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -416,6 +418,24 @@ List<Widget> tunItems({required bool isMipsStack}) {
   ];
 }
 
+class TunSettingsPanelItem extends ConsumerWidget {
+  const TunSettingsPanelItem({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tun = ref.watch(patchClashConfigProvider.select((s) => s.tun));
+    final isZh = Localizations.localeOf(
+      context,
+    ).languageCode.toLowerCase().startsWith('zh');
+    return ListItem(
+      title: Text(isZh ? '虚拟网卡模式设置' : 'TUN Mode Settings'),
+      subtitle: Text('${tun.device} · ${tun.stack.name}'),
+      trailing: const GlyphIcon(AppGlyphs.chevronForward),
+      onTap: () => showTunSettingsDialog(context),
+    );
+  }
+}
+
 class TunSection extends ConsumerWidget {
   const TunSection({
     super.key,
@@ -445,7 +465,10 @@ class TunSection extends ConsumerWidget {
     return OverrideSection(
       title: appLocalizations.tun,
       spec: appTunOverrideSpec(isLinux: isLinux, isWindows: isWindows),
-      items: const [BypassPrivateRouteItem(key: ValueKey(#bypassPrivateRoute))],
+      items: const [
+        TunSettingsPanelItem(key: ValueKey(#tunSettingsPanel)),
+        BypassPrivateRouteItem(key: ValueKey(#bypassPrivateRoute)),
+      ],
     );
   }
 }

@@ -350,6 +350,8 @@ enum SnifferOverrideKey with OverrideKey {
 /// so these apply on desktop only, beside the keys of `Tun.coreJson`.
 @JsonEnum(valueField: 'path')
 enum TunOverrideKey with OverrideKey {
+  dnsMode('dns-mode'),
+  autoDetectInterface('auto-detect-interface'),
   mtu('mtu'),
   congestionController('congestion-controller'),
   strictRoute('strict-route'),

@@ -129,6 +129,26 @@ void main() {
     expect(releaseVersionOfTag('v0.9.4-rs.1+2'), '0.9.4-rs.1.2');
   });
 
+  test('per-OS tags strip their platform prefix when naming release files', () {
+    expect(releaseTagOs('windows-v1.0.10'), ReleaseOs.windows);
+    expect(releaseTagOs('android-v1.0.9'), ReleaseOs.android);
+    expect(releaseTagOs('v1.0.8'), isNull);
+    expect(releaseVersionOfTag('windows-v1.0.10'), '1.0.10');
+    expect(
+      updateChecksumsName('windows-v1.0.10'),
+      'NIClash-1.0.10-SHA256SUMS',
+    );
+    expect(
+      updateAssetName('windows-v1.0.10', (
+        os: ReleaseOs.windows,
+        arch: ReleaseArch.amd64,
+        form: ReleaseForm.setup,
+        extension: 'exe',
+      )),
+      'NIClash-1.0.10-windows-amd64-setup.exe',
+    );
+  });
+
   test('an rs version starts its prerelease with rs', () {
     expect(isRsReleaseVersion('0.9.4-rs.1.2'), isTrue);
     expect(isRsReleaseVersion('0.9.4'), isFalse);

@@ -275,6 +275,7 @@ _Tun _$TunFromJson(Map<String, dynamic> json) => _Tun(
   enable: json['enable'] as bool? ?? false,
   device: json['device'] as String? ?? appName,
   stack: $enumDecodeNullable(_$TunStackEnumMap, json['stack']) ?? TunStack.mips,
+  autoRoute: json['auto-route'] as bool? ?? true,
   routeAddress:
       (json['route-address'] as List<dynamic>?)
           ?.map((e) => e as String)
@@ -297,6 +298,7 @@ Map<String, dynamic> _$TunToJson(_Tun instance) => <String, dynamic>{
   'enable': instance.enable,
   'device': instance.device,
   'stack': _$TunStackEnumMap[instance.stack]!,
+  'auto-route': instance.autoRoute,
   'route-address': instance.routeAddress,
   'mtu': instance.mtu,
   'congestion-controller': instance.congestionController,
@@ -479,6 +481,8 @@ Map<String, dynamic> _$NtpToJson(_Ntp instance) => <String, dynamic>{
 };
 
 _ProfileTun _$ProfileTunFromJson(Map<String, dynamic> json) => _ProfileTun(
+  dnsMode: json['dns-mode'] as String? ?? '',
+  autoDetectInterface: json['auto-detect-interface'] as bool? ?? true,
   mtu: (json['mtu'] as num?)?.toInt() ?? defaultTunMtu,
   congestionController:
       json['congestion-controller'] as String? ?? defaultCongestionController,
@@ -535,6 +539,8 @@ _ProfileTun _$ProfileTunFromJson(Map<String, dynamic> json) => _ProfileTun(
 
 Map<String, dynamic> _$ProfileTunToJson(_ProfileTun instance) =>
     <String, dynamic>{
+      'dns-mode': instance.dnsMode,
+      'auto-detect-interface': instance.autoDetectInterface,
       'mtu': instance.mtu,
       'congestion-controller': instance.congestionController,
       'strict-route': instance.strictRoute,
@@ -670,6 +676,8 @@ const _$SnifferOverrideKeyEnumMap = {
 };
 
 const _$TunOverrideKeyEnumMap = {
+  TunOverrideKey.dnsMode: 'dns-mode',
+  TunOverrideKey.autoDetectInterface: 'auto-detect-interface',
   TunOverrideKey.mtu: 'mtu',
   TunOverrideKey.congestionController: 'congestion-controller',
   TunOverrideKey.strictRoute: 'strict-route',

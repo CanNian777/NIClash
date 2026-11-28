@@ -12,10 +12,32 @@ enum ReleaseArch { amd64, arm64, armv7, universal }
 
 enum ReleaseForm { setup, portable }
 
+/// Returns the platform prefix of a per-OS release tag such as
+/// `windows-v1.0.10` or `android-v1.0.9`, or null for shared `v*` tags.
+ReleaseOs? releaseTagOs(String tag) {
+  final trimmed = tag.trim();
+  for (final os in ReleaseOs.values) {
+    final prefix = '${os.name}-';
+    if (trimmed.startsWith(prefix)) {
+      return os;
+    }
+  }
+  return null;
+}
+
+/// Removes an optional platform prefix (`windows-`, `android-`, ...) from [tag].
+String stripReleaseTagOs(String tag) {
+  final trimmed = tag.trim();
+  final os = releaseTagOs(trimmed);
+  return os == null ? trimmed : trimmed.substring(os.name.length + 1);
+}
+
 /// GitHub rewrites `+` in asset names, so a rebuild tag such as
-/// `v0.9.4-rs.1+2` names its files `0.9.4-rs.1.2`.
+/// `v0.9.4-rs.1+2` names its files `0.9.4-rs.1.2`. Per-OS tags such as
+/// `windows-v1.0.10` strip their OS prefix before naming files.
 String releaseVersionOfTag(String tag) {
-  final version = tag.startsWith('v') ? tag.substring(1) : tag;
+  final stripped = stripReleaseTagOs(tag);
+  final version = stripped.startsWith('v') ? stripped.substring(1) : stripped;
   return version.replaceAll('+', '.');
 }
 

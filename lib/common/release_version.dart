@@ -23,7 +23,7 @@ final class ReleaseVersion implements Comparable<ReleaseVersion> {
   );
 
   static ReleaseVersion? tryParse(String tag) {
-    final match = _pattern.firstMatch(tag.trim());
+    final match = _pattern.firstMatch(stripReleaseTagOs(tag));
     if (match == null) return null;
     return ReleaseVersion(
       int.parse(match[1]!),
@@ -88,12 +88,19 @@ int _compareIdentifier(String a, String b) {
   };
 }
 
-List<String> releaseTagsNewestFirst(Iterable<String> tags, ReleaseLine line) {
+List<String> releaseTagsNewestFirst(
+  Iterable<String> tags,
+  ReleaseLine line, {
+  ReleaseOs? targetOs,
+}) {
   final versions = [
     for (final tag in tags)
-      if (ReleaseVersion.tryParse(tag) case final version?
-          when version.line == line)
-        (tag: tag, version: version),
+      if (targetOs == null ||
+          releaseTagOs(tag) == null ||
+          releaseTagOs(tag) == targetOs)
+        if (ReleaseVersion.tryParse(tag) case final version?
+            when version.line == line)
+          (tag: tag, version: version),
   ]..sort((a, b) => b.version.compareTo(a.version));
   return [for (final entry in versions) entry.tag];
 }

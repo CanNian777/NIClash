@@ -482,6 +482,7 @@ class DashboardSwitchRow extends StatelessWidget {
     this.color,
     this.onTap,
     this.showIcon = true,
+    this.trailingAction,
   });
 
   final Glyph glyph;
@@ -495,6 +496,7 @@ class DashboardSwitchRow extends StatelessWidget {
   final Color? color;
   final VoidCallback? onTap;
   final bool showIcon;
+  final Widget? trailingAction;
 
   static const _gap = 12.0;
 
@@ -506,6 +508,7 @@ class DashboardSwitchRow extends StatelessWidget {
     required double iconSize,
     required EdgeInsetsGeometry padding,
     required Iterable<String> titles,
+    double extraReservedWidth = 0,
   }) {
     final style = DashboardText.rowTitle(context);
     final room =
@@ -513,7 +516,8 @@ class DashboardSwitchRow extends StatelessWidget {
         padding.horizontal -
         iconSize -
         _gap * 2 -
-        DashboardSwitch.trackWidth;
+        DashboardSwitch.trackWidth -
+        extraReservedWidth;
     return titles.every(
       (title) =>
           globalState.measure
@@ -589,6 +593,7 @@ class DashboardSwitchRow extends StatelessWidget {
               ],
             ),
           ),
+          ?trailingAction,
           DashboardSwitch(
             value: value,
             onChanged: onChanged,

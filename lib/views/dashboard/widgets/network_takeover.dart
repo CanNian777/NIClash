@@ -2,6 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:fl_clash/views/config/tun_settings_dialog.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,6 +83,13 @@ class _TakeoverRow extends ConsumerWidget {
         : ref
               .read(patchClashConfigProvider.notifier)
               .update((state) => state.copyWith.tun(enable: value));
+    final trailingAction = !systemProxy && system.isDesktop
+        ? DashboardIconButton(
+            glyph: AppGlyphs.settings,
+            tooltip: appLocalizations.tun,
+            onPressed: () => showTunSettingsDialog(context),
+          )
+        : null;
     return DashboardSwitchRow(
       glyph: systemProxy ? AppGlyphs.shuffle : AppGlyphs.vpn,
       title: title,
@@ -98,6 +106,7 @@ class _TakeoverRow extends ConsumerWidget {
       radius: metrics.radius,
       color: color,
       showIcon: showIcon,
+      trailingAction: trailingAction,
       onTap: () => change(!value),
       onChanged: change,
     );
@@ -135,6 +144,7 @@ class NetworkTakeoverCard extends StatelessWidget {
                 width: constraints.maxWidth,
                 iconSize: metrics.icon,
                 padding: metrics.padding,
+                extraReservedWidth: system.isDesktop ? 44 : 0,
                 titles: [
                   for (final kind in TakeoverSwitch.values)
                     _titleOf(context, kind),
@@ -186,6 +196,7 @@ class NetworkTakeoverTile extends ConsumerWidget {
             width: constraints.maxWidth,
             iconSize: metrics.icon,
             padding: metrics.padding,
+            extraReservedWidth: system.isDesktop ? 44 : 0,
             titles: [
               for (final kind in TakeoverSwitch.values) _titleOf(context, kind),
             ],

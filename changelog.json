@@ -2,6 +2,29 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.10",
+      "tag": "windows-v1.0.10",
+      "date": "2026-11-29",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "desktop-tun-mode-settings-dialog",
+              "scope": "windows",
+              "text": "Add a Liquid Glass TUN Mode settings dialog accessible from both the dashboard TUN tile and Network settings, supporting TUN stack, DNS mode, device name, auto-route, strict-route, auto-detect-interface, DNS hijack, MTU, custom excluded CIDRs with batch code editing, and one-click reset to defaults"
+            },
+            {
+              "id": "independent-platform-release-tracks",
+              "scope": "updater",
+              "text": "Adopt independent per-OS release tags (windows-v*) and platform-scoped update resolution so Windows updates never trigger notifications on Android clients"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.9",
       "tag": "v1.0.9",
       "date": "2026-11-28",

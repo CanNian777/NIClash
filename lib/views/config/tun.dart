@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 extension on TunOverrideKey {
   String label(AppLocalizations l) => switch (this) {
+    TunOverrideKey.dnsMode => 'DNS Mode',
+    TunOverrideKey.autoDetectInterface => 'Auto Detect Interface',
     TunOverrideKey.mtu => 'MTU',
     TunOverrideKey.congestionController => l.congestionController,
     TunOverrideKey.strictRoute => l.strictRoute,
@@ -29,6 +31,8 @@ extension on TunOverrideKey {
   };
 
   ConfigLabel? get description => switch (this) {
+    TunOverrideKey.dnsMode ||
+    TunOverrideKey.autoDetectInterface ||
     TunOverrideKey.mtu ||
     TunOverrideKey.routeAddress ||
     TunOverrideKey.routeExcludeAddress => null,
@@ -208,6 +212,15 @@ class _TunOverrideSpec extends OverrideSpec<TunOverrideKey, ProfileTun> {
 
   @override
   OverrideField<ProfileTun> fieldOf(TunOverrideKey key) => switch (key) {
+    TunOverrideKey.dnsMode => OptionsOverrideField(
+      tunDnsModes,
+      (tun) => tun.dnsMode,
+      (tun, value) => tun.copyWith(dnsMode: value),
+    ),
+    TunOverrideKey.autoDetectInterface => ToggleOverrideField(
+      (tun) => tun.autoDetectInterface,
+      (tun, value) => tun.copyWith(autoDetectInterface: value),
+    ),
     TunOverrideKey.mtu => NumberOverrideField(
       (tun) => tun.mtu,
       (tun, value) => tun.copyWith(mtu: value),
