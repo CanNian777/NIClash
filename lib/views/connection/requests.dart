@@ -672,6 +672,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
         : TrackerSelection(selected: _selected, onSelect: _select, child: body);
     final header = _buildHeader(showsHttp: showsHttp);
     return Scaffold(
+      backgroundColor: widget.scrollController == null
+          ? Colors.transparent
+          : null,
       title: PageLabel.requests.label,
       searchState: AppBarSearchState(onSearch: _search),
       header: split ? null : header,

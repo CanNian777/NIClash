@@ -2,6 +2,49 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.8",
+      "tag": "v1.0.8",
+      "date": "2026-11-28",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "windows-desktop-release",
+              "scope": "windows",
+              "text": "Launch NIClash for Windows (installer & portable packages) with NIClash branding, 4-state system tray icons, translucent glass title bar, URL scheme registration, and in-app auto-update"
+            },
+            {
+              "id": "desktop-liquid-glass-redesign",
+              "scope": "ui",
+              "text": "Redesign the desktop UI in iOS/macOS 26 Liquid Glass style with a full-bleed atmosphere backdrop, floating glass sidebar (brand header & live telemetry power dock), and asymmetric dual-stage Bento dashboard"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "desktop-breakpoint-tree-stability",
+              "scope": "ui",
+              "text": "Keep a single atmosphere background wrapper across desktop and mobile breakpoints so resizing a window never remounts pages or drops bottom-bar transitions"
+            },
+            {
+              "id": "windows-restore-sidebar-overflow",
+              "scope": "ui",
+              "text": "Collapse floating sidebar chrome padding at mobile widths to eliminate horizontal overflow when restoring a maximized Windows window to narrow width"
+            },
+            {
+              "id": "desktop-dashboard-card-sizing",
+              "scope": "dashboard",
+              "text": "Tune desktop telemetry grid thresholds and row heights to eliminate vertical and horizontal card overflows across default, compact, and large-font layouts"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.7",
       "tag": "v1.0.7",
       "date": "2026-11-28",

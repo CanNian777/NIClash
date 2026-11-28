@@ -9,6 +9,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/aether/desktop_chrome.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
@@ -110,7 +111,7 @@ void main() {
     );
     expect(
       fill.color,
-      SurfaceLevel.page.colorOf(tester.element(home).colorScheme),
+      AetherGlassPalette.of(tester.element(home)).canvasBase,
     );
   });
 
@@ -154,35 +155,22 @@ void main() {
       );
       await tester.pump();
 
-      final sidebarBackground = find.descendant(
-        of: find.byType(AppSidebarContainer),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Container && widget.child is Row,
-        ),
-      );
-      final sidebarContainer = tester.widget<Container>(
-        sidebarBackground.first,
-      );
-      final colorScheme = Theme.of(
-        tester.element(find.byType(AppSidebarContainer)),
-      ).colorScheme;
-      expect(sidebarContainer.color, SurfaceLevel.page.colorOf(colorScheme));
-      final sidebarSurface = tester.widget<Surface>(
-        find
-            .ancestor(
-              of: find.byType(NavigationSidebar),
-              matching: find.byType(Surface),
-            )
-            .first,
-      );
-      expect(sidebarSurface.color, colorScheme.chromeSurface);
-      expect(sidebarSurface.color, isNot(sidebarContainer.color));
       expect(
-        (sidebarSurface.shape! as BorderDirectional).end,
-        Divider.createBorderSide(
-          tester.element(find.byType(NavigationSidebar)),
+        find.descendant(
+          of: find.byType(AppSidebarContainer),
+          matching: find.byType(AetherAtmosphereBackground),
         ),
+        findsOneWidget,
       );
+      expect(
+        find.ancestor(
+          of: find.byType(NavigationSidebar),
+          matching: find.byType(AetherGlassCard),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(AetherSidebarBrandHeader), findsOneWidget);
+      expect(find.byType(AetherSidebarTelemetryDock), findsOneWidget);
 
       await tester.tap(find.text('count: 0'));
       await tester.pump();
@@ -1284,7 +1272,7 @@ void main() {
       expect(position().pixels, 0);
       expect(position().maxScrollExtent, greaterThan(0));
 
-      await tester.drag(find.byType(PrismListView), const Offset(0, -80));
+      await tester.drag(scrollable, const Offset(0, -80));
       await tester.pumpAndSettle();
       final savedOffset = position().pixels;
       expect(savedOffset, greaterThan(0));

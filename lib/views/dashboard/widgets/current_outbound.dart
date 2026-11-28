@@ -27,10 +27,6 @@ bool isBuiltinOutbound(String name) => _builtinOutbounds.contains(name);
 
 const _ipMask = '*****';
 
-const _decorationGrowth = 0.12;
-
-const _decorationTurn = 2 * math.pi / 12;
-
 /// The address the proxied traffic leaves by, next to the start button.
 class CurrentOutboundCard extends ConsumerStatefulWidget {
   const CurrentOutboundCard({super.key});
@@ -88,7 +84,6 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
     final metrics = _OutboundMetrics.of(density);
     final appLocalizations = context.appLocalizations;
     final colorScheme = context.colorScheme;
-    final colors = DashboardColors.of(context);
     final (chipLabel, chipTone) = suspended
         ? (appLocalizations.suspended, DashboardChipTone.warn)
         : isStart
@@ -120,57 +115,27 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                 shape: AppShape.all(dashboardCardRadius(density)),
                 textDirection: Directionality.of(context),
               ),
-              child: density.isDesktop
-                  ? Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        PositionedDirectional(
-                          end: metrics.decorationEnd,
-                          top: metrics.decorationTop,
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(end: isStart ? 1 : 0),
-                            duration: context.motionDuration(_morphDuration),
-                            curve: Curves.easeOutBack,
-                            builder: (_, progress, _) => Transform.rotate(
-                              angle: _decorationTurn * progress,
-                              child: Transform.scale(
-                                scale: 1 + _decorationGrowth * progress,
-                                child: ShapeBadge(
-                                  shape: MaterialShapes.cookie12Sided,
-                                  color: Color.lerp(
-                                    colors.tone,
-                                    Color.alphaBlend(
-                                      colorScheme.primary.withValues(alpha: 0.1),
-                                      colors.card,
-                                    ),
-                                    progress.clamp(0, 1),
-                                  )!,
-                                  size: metrics.decorationSize,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  : IgnorePointer(
-                      child: AnimatedContainer(
-                        duration: context.motionDuration(_morphDuration),
-                        curve: Curves.easeOutCubic,
-                        decoration: BoxDecoration(
-                          gradient: RadialGradient(
-                            center: const Alignment(0.82, -0.35),
-                            radius: 1.05,
-                            colors: [
-                              colorScheme.primary.withValues(
-                                alpha: isStart ? 0.16 : 0.04,
-                              ),
-                              colorScheme.primary.withValues(alpha: 0),
-                            ],
-                          ),
-                        ),
+              child: IgnorePointer(
+                child: AnimatedContainer(
+                  duration: context.motionDuration(_morphDuration),
+                  curve: Curves.easeOutCubic,
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: Alignment(
+                        density.isDesktop ? 0.86 : 0.82,
+                        density.isDesktop ? -0.25 : -0.35,
                       ),
+                      radius: density.isDesktop ? 1.15 : 1.05,
+                      colors: [
+                        colorScheme.primary.withValues(
+                          alpha: isStart ? 0.19 : 0.05,
+                        ),
+                        colorScheme.primary.withValues(alpha: 0),
+                      ],
                     ),
+                  ),
+                ),
+              ),
             ),
           ),
           Padding(
@@ -226,7 +191,7 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                       enabled: hasProfile,
                       running: isStart,
                       suspended: suspended,
-                      circular: !density.isDesktop,
+                      circular: true,
                     ),
                   ),
                 ),
@@ -249,37 +214,28 @@ class _OutboundMetrics {
     required this.ip,
     required this.buttonSize,
     required this.buttonSlot,
-    required this.decorationSize,
-    required this.decorationEnd,
-    required this.decorationTop,
   });
 
   factory _OutboundMetrics.of(DashboardDensity density) => switch (density) {
     DashboardDensity.standard => _OutboundMetrics(
       padding: dashboardCardPadding(density),
-      gap: 16,
+      gap: 14,
       ipTop: 10,
-      cellGap: 28,
+      cellGap: 24,
       badgeSize: 48,
-      ip: AppTextStyle.title1,
-      buttonSize: 104,
-      buttonSlot: 120,
-      decorationSize: 290,
-      decorationEnd: -64,
-      decorationTop: -87,
+      ip: AppTextStyle.title2,
+      buttonSize: 92,
+      buttonSlot: 96,
     ),
     DashboardDensity.compact => _OutboundMetrics(
       padding: dashboardCardPadding(density),
-      gap: 16,
+      gap: 12,
       ipTop: 8,
-      cellGap: 22,
-      badgeSize: 40,
+      cellGap: 20,
+      badgeSize: 42,
       ip: AppTextStyle.title2,
-      buttonSize: 84,
-      buttonSlot: 100,
-      decorationSize: 250,
-      decorationEnd: -64,
-      decorationTop: -75,
+      buttonSize: 80,
+      buttonSlot: 84,
     ),
     DashboardDensity.mobile => const _OutboundMetrics(
       padding: EdgeInsetsDirectional.fromSTEB(20, 18, 16, 18),
@@ -290,9 +246,6 @@ class _OutboundMetrics {
       ip: AppTextStyle.title2,
       buttonSize: 88,
       buttonSlot: 88,
-      decorationSize: 240,
-      decorationEnd: -60,
-      decorationTop: -66,
     ),
   };
 
@@ -304,9 +257,6 @@ class _OutboundMetrics {
   final AppTextStyle ip;
   final double buttonSize;
   final double buttonSlot;
-  final double decorationSize;
-  final double decorationEnd;
-  final double decorationTop;
 }
 
 class _ExitRow extends StatelessWidget {

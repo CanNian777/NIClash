@@ -4,7 +4,6 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
-import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 
@@ -104,12 +103,12 @@ class OutboundModeCard extends ConsumerWidget {
   }
 }
 
-/// The desktop control row's mode switch; its buttons sit as far in from the
-/// card's ends as from its edges so their corners stay concentric.
+/// The desktop control bar's Liquid Glass mode capsule, matching the iOS 26
+/// recessed pill track aesthetic of the mobile card.
 class OutboundModeBar extends ConsumerWidget {
   const OutboundModeBar({super.key});
 
-  static const _inset = 8.0;
+  static const _inset = 4.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -117,75 +116,65 @@ class OutboundModeBar extends ConsumerWidget {
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
+    final palette = AetherGlassPalette.of(context);
     final appLocalizations = context.appLocalizations;
-    final outer = dashboardCardRadius(density) - _inset;
-    final style = AppTextStyle.subheadline.of(context, emphasized: true);
+    final outer = (dashboardCardRadius(density) - _inset - 4).clamp(14.0, 22.0);
+    final style = AppTextStyle.footnote.of(context, emphasized: true);
     return DashboardCard(
       semanticLabel: appLocalizations.outboundMode,
-      padding: EdgeInsetsDirectional.fromSTEB(
-        dashboardCardPadding(density).left,
-        _inset,
-        _inset,
-        _inset,
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Row(
-          spacing: 16,
-          children: [
-            GlyphIcon(
-              AppGlyphs.split,
-              size: 18,
-              color: context.colorScheme.onSurfaceVariant,
+      padding: const EdgeInsets.all(_inset),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: palette.pillTrack,
+          shape: AppShape.all(outer + 4).copyWith(
+            side: BorderSide(
+              color: palette.rimMid.withValues(alpha: 0.42),
+              width: 0.75,
             ),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 4),
-              child: Text(
-                appLocalizations.outbound,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: DashboardText.cardTitle(context),
-              ),
-            ),
-            Expanded(
-              child: ConnectedButtonGroup(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, item) in Mode.values.indexed)
-                    Expanded(
-                      child: ConnectedButton(
-                        selected: item == mode,
-                        first: index == 0,
-                        last: index == Mode.values.length - 1,
-                        outer: outer,
-                        inner: 10,
-                        background: DashboardColors.of(context).tone,
-                        semanticLabel: item.label,
-                        onTap: () => _changeMode(ref, item),
-                        builder: (foreground) => Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          spacing: 6,
-                          children: [
-                            GlyphIcon(
-                              _glyphOf(item),
-                              size: 18,
-                              color: foreground,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: ConnectedButtonGroup(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, item) in Mode.values.indexed)
+                Expanded(
+                  child: ConnectedButton(
+                    selected: item == mode,
+                    first: index == 0,
+                    last: index == Mode.values.length - 1,
+                    outer: outer,
+                    inner: 11,
+                    background: palette.insetFill,
+                    semanticLabel: item.label,
+                    onTap: () => _changeMode(ref, item),
+                    builder: (foreground) => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 6,
+                        children: [
+                          GlyphIcon(
+                            _glyphOf(item),
+                            size: 16,
+                            color: foreground,
+                          ),
+                          Flexible(
+                            child: Text(
+                              item.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: style.copyWith(color: foreground),
                             ),
-                            Flexible(
-                              child: Text(
-                                item.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: style.copyWith(color: foreground),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
-              ),
-            ),
-          ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

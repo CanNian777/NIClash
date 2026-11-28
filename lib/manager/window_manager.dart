@@ -6,6 +6,7 @@ import 'package:fl_clash/common/launch.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/config.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/ui/aether/desktop_chrome.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -496,7 +497,12 @@ class _WindowHeaderState extends ConsumerState<WindowHeader> {
       onDragStart: desktopWindow.startDragging,
       // rust_api answers title-bar double clicks on macOS by the system setting.
       onDoubleTap: system.isMacOS ? null : caption.toggleMaximized,
-      title: system.isMacOS ? const Text(appName) : null,
+      title: system.isMacOS
+          ? const Text(appName)
+          : const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AetherWindowBrandTitle(),
+            ),
       actions: system.isMacOS
           ? null
           : WindowHeaderActions(
@@ -533,10 +539,19 @@ class WindowHeaderBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
+    final palette = AetherGlassPalette.of(context);
     final backdropOpacity = this.backdropOpacity;
+    final barColor = backdropOpacity != null
+        ? palette.canvasBase.withValues(alpha: backdropOpacity)
+        : palette.canvasBase;
     return Surface(
-      color: backdropOpacity != null ? Colors.transparent : colorScheme.surface,
-      shape: Border(bottom: Divider.createBorderSide(context)),
+      color: backdropOpacity != null ? Colors.transparent : barColor,
+      shape: Border(
+        bottom: BorderSide(
+          color: palette.hairline.withValues(alpha: palette.isDark ? 0.55 : 0.45),
+          width: 0.6,
+        ),
+      ),
       child: SizedBox(
         height: height,
         child: Stack(
@@ -548,13 +563,7 @@ class WindowHeaderBar extends StatelessWidget {
                   onDragStart();
                 },
                 onDoubleTap: onDoubleTap,
-                child: ColoredBox(
-                  color: backdropOpacity != null
-                      ? colorScheme.chromeSurface.withValues(
-                          alpha: backdropOpacity,
-                        )
-                      : colorScheme.chromeSurface,
-                ),
+                child: ColoredBox(color: barColor),
               ),
             ),
             if (title != null)

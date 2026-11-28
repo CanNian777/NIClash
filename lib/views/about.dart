@@ -167,11 +167,17 @@ class _AboutHero extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Image.asset(
-                  'assets/images/icon.png',
-                  width: _logoSize,
-                  height: _logoSize,
-                  fit: BoxFit.contain,
+                child: ClipPath(
+                  clipper: ShapeBorderClipper(
+                    shape: AppShape.all(24),
+                    textDirection: Directionality.of(context),
+                  ),
+                  child: Image.asset(
+                    'assets/images/icon.png',
+                    width: _logoSize,
+                    height: _logoSize,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
             ),

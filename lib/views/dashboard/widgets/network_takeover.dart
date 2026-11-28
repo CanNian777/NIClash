@@ -159,17 +159,23 @@ class NetworkTakeoverCard extends StatelessWidget {
   }
 }
 
-/// One switch as a card of its own, in the desktop's control row.
-class NetworkTakeoverTile extends StatelessWidget {
+/// One switch as a Liquid Glass Control Center tile on the desktop dashboard.
+class NetworkTakeoverTile extends ConsumerWidget {
   const NetworkTakeoverTile(this.kind, {super.key});
 
   final TakeoverSwitch kind;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final metrics = _tileMetricsOf(DashboardDensityScope.of(context));
+    final enabled = kind == TakeoverSwitch.systemProxy
+        ? ref.watch(networkSettingProvider.select((state) => state.systemProxy))
+        : ref.watch(
+            patchClashConfigProvider.select((state) => state.tun.enable),
+          );
     return DashboardCard(
       padding: EdgeInsets.zero,
+      active: enabled,
       child: LayoutBuilder(
         builder: (context, constraints) => _TakeoverRow(
           kind: kind,
@@ -207,6 +213,7 @@ class VpnTile extends ConsumerWidget {
     );
     return DashboardCard(
       padding: EdgeInsets.zero,
+      active: enabled,
       child: DashboardSwitchRow(
         glyph: AppGlyphs.vpn,
         title: 'VPN',

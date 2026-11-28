@@ -3,17 +3,14 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
-import 'package:fl_clash/views/dashboard/widgets/card.dart';
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
 
@@ -63,7 +60,7 @@ void main() {
   Future<void> pumpDashboard(
     WidgetTester tester,
     Size size, {
-    SupportPlatform platform = SupportPlatform.MacOS,
+    SupportPlatform platform = SupportPlatform.Windows,
     double textScale = 1,
   }) async {
     tester.view.physicalSize = size;
@@ -95,44 +92,45 @@ void main() {
       .position
       .maxScrollExtent;
 
-  testWidgets('the desktop fills the window with four rows, the controls '
-      'under the exit', (tester) async {
+  testWidgets('wide desktop splits into left command stage and right telemetry '
+      'workspace with live tables', (tester) async {
     await pumpDashboard(tester, const Size(1220, 824));
 
     final current = rectOf(tester, CurrentOutboundCard);
-    final upload = rectOf(tester, SpeedCard);
     final mode = rectOf(tester, OutboundModeBar);
     final systemProxy = tester.getRect(find.byType(NetworkTakeoverTile).first);
     final tun = tester.getRect(find.byType(NetworkTakeoverTile).last);
-    final intranet = rectOf(tester, IntranetIpCard);
-    final profile = rectOf(tester, ProfilesCard);
-    final service = rectOf(tester, ServiceStatusCard);
-    final memory = rectOf(tester, MemoryInfo);
-    final table = rectOf(tester, ConnectionsTableCard);
     final groups = rectOf(tester, ProxyGroupsCard);
 
+    final speed = rectOf(tester, SpeedCard);
+    final service = rectOf(tester, ServiceStatusCard);
+    final profile = rectOf(tester, ProfilesCard);
+    final intranet = rectOf(tester, IntranetIpCard);
+    final memory = rectOf(tester, MemoryInfo);
+    final table = rectOf(tester, ConnectionsTableCard);
+
+    // Left Command Stage: stacked cleanly and pinned to the left edge.
     expect(current.height, 208);
-    expect(current.width, closeTo(upload.width * 2 + 16, 0.01));
     expect(mode.top, current.bottom + 16);
-    expect(mode.height, 64);
+    expect(mode.height, 60);
     expect(mode.width, closeTo(current.width, 0.01));
-    expect(systemProxy.left, closeTo(upload.left, 0.01));
-    expect(tun.right, closeTo(upload.right + 16 + upload.width, 0.01));
-    expect(intranet.top, mode.bottom + 16);
-    expect(intranet.height, 176);
-    expect(profile.top, intranet.top);
-    expect(profile.left, closeTo(intranet.right + 16, 0.01));
-    expect(service.width, closeTo(upload.width, 0.01));
-    expect(
-      tester.widget<ServiceStatusCard>(find.byType(ServiceStatusCard)).columns,
-      1,
-    );
-    expect(memory.top, service.top);
-    expect(memory.left, closeTo(service.right + 16, 0.01));
-    expect(table.top, intranet.bottom + 16);
-    expect(table.width / groups.width, closeTo(1.5, 0.01));
-    expect(groups.top, table.top);
-    expect(table.bottom, 824 - 24);
+    expect(systemProxy.top, mode.bottom + 16);
+    expect(tun.top, systemProxy.top);
+    expect(tun.right, closeTo(current.right, 0.01));
+    expect(groups.top, systemProxy.bottom + 16);
+    expect(groups.left, closeTo(current.left, 0.01));
+    expect(groups.bottom, closeTo(824 - 24, 0.01));
+
+    // Right Telemetry Workspace sits beside the command stage.
+    expect(speed.left, greaterThan(current.right));
+    expect(speed.top, current.top);
+    expect(service.top, speed.top);
+    expect(profile.top, speed.bottom + 16);
+    expect(intranet.top, profile.top);
+    expect(memory.top, profile.top);
+    expect(table.top, profile.bottom + 16);
+    expect(table.left, closeTo(speed.left, 0.01));
+    expect(table.bottom, closeTo(824 - 24, 0.01));
     expect(scrollExtentOf(tester), 0);
     expect(find.byType(OutboundModeCard), findsNothing);
     expect(tester.takeException(), isNull);
@@ -140,65 +138,28 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('the table lines its text up with the column and its head with '
-      'the group tiles', (tester) async {
-    seedGroups(10);
-    for (final size in const [Size(1220, 824), Size(1000, 900)]) {
-      await pumpDashboard(tester, size);
+  testWidgets('a wide desktop window elevates service status to two columns '
+      'and caps centered canvas width', (tester) async {
+    await pumpDashboard(tester, const Size(2560, 1440));
 
-      final head = tester.getRect(
-        find
-            .ancestor(
-              of: find.text('Source'),
-              matching: find.byType(DecoratedBox),
-            )
-            .first,
-      );
-      final tile = tester.getRect(
-        find
-            .descendant(
-              of: find.byType(ProxyGroupsCard),
-              matching: find.byType(DashboardBlock),
-            )
-            .first,
-      );
-      expect(tile.top, closeTo(head.top, 0.01));
-      expect(
-        tester.getTopLeft(find.text('Source')).dx,
-        closeTo(tester.getTopLeft(find.byGlyph(AppGlyphs.status)).dx, 0.01),
-      );
-
-      await teardown(tester);
-    }
-  });
-
-  testWidgets('a wide window pairs the services beside the memory card', (
-    tester,
-  ) async {
-    await pumpDashboard(tester, const Size(1440, 900));
-
-    final upload = rectOf(tester, SpeedCard);
-    final service = rectOf(tester, ServiceStatusCard);
+    final current = rectOf(tester, CurrentOutboundCard);
     final memory = rectOf(tester, MemoryInfo);
-    expect(service.width, closeTo(upload.width, 0.01));
     expect(
       tester.widget<ServiceStatusCard>(find.byType(ServiceStatusCard)).columns,
       2,
     );
-    expect(memory.top, service.top);
-    expect(memory.left, closeTo(service.right + 16, 0.01));
-    expect(
-      memory.right,
-      closeTo(rectOf(tester, SpeedCard).right + 16 + upload.width, 0.01),
-    );
+    expect(memory.right - current.left, closeTo(1520, 0.5));
+    expect(current.left - 18, closeTo(2560 - 24 - memory.right, 0.5));
+    expect(rectOf(tester, ConnectionsTableCard).bottom, closeTo(1440 - 24, 0.5));
+    expect(rectOf(tester, ProxyGroupsCard).bottom, closeTo(1440 - 24, 0.5));
     expect(tester.takeException(), isNull);
 
     await teardown(tester);
   });
 
-  testWidgets('the default window opens on four full columns beside the '
-      'expanded sidebar and a title bar', (tester) async {
-    const sidebar = 220.0;
+  testWidgets('the default window opens directly on the dual-stage workspace '
+      'beside the expanded sidebar and a title bar', (tester) async {
+    const sidebar = 238.0;
     const titleBar = 32.0;
     await pumpDashboard(
       tester,
@@ -208,87 +169,44 @@ void main() {
       ),
     );
 
-    expect(rectOf(tester, CurrentOutboundCard).height, 208);
     expect(find.byType(ConnectionsTableCard), findsOneWidget);
+    expect(find.byType(ProxyGroupsCard), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await teardown(tester);
   });
 
-  testWidgets('a short window keeps the layout with compact rows', (
-    tester,
-  ) async {
+  testWidgets('a short window switches smoothly to compact density without '
+      'scrolling when tables still fit', (tester) async {
     await pumpDashboard(tester, const Size(1220, 720));
 
     expect(rectOf(tester, CurrentOutboundCard).height, 176);
-    expect(rectOf(tester, OutboundModeBar).height, 56);
+    expect(rectOf(tester, OutboundModeBar).height, 54);
     expect(rectOf(tester, IntranetIpCard).height, 152);
+    expect(find.byType(ConnectionsTableCard), findsOneWidget);
+    expect(find.byType(ProxyGroupsCard), findsOneWidget);
     expect(scrollExtentOf(tester), 0);
     expect(tester.takeException(), isNull);
 
     await teardown(tester);
   });
 
-  testWidgets('a window too short for the tables gives their height to the '
-      'summaries, with no list left to scroll inside the page', (tester) async {
+  testWidgets('a window too short for live tables replaces both with summary '
+      'cards so no nested scrollables exist', (tester) async {
     seedGroups(12);
-    await pumpDashboard(tester, const Size(1000, 660));
+    await pumpDashboard(tester, const Size(1000, 620));
 
-    final current = rectOf(tester, CurrentOutboundCard);
-    final stats = rectOf(tester, ConnectionStatsCard);
-    final groups = rectOf(tester, ProxyGroupsSummaryCard);
     expect(find.byType(ConnectionsTableCard), findsNothing);
     expect(find.byType(ProxyGroupsCard), findsNothing);
-    expect(stats.height, greaterThan(112));
-    expect(stats.bottom, 660 - 24);
-    expect(stats.width, closeTo(current.width, 0.01));
-    expect(groups.top, stats.top);
+    expect(find.byType(ConnectionStatsCard), findsOneWidget);
+    expect(find.byType(ProxyGroupsSummaryCard), findsOneWidget);
     expect(find.text('12 groups', findRichText: true), findsOneWidget);
-    expect(scrollExtentOf(tester), 0);
     expect(find.byType(Scrollable), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await pumpDashboard(tester, const Size(1220, 700));
-    expect(find.byType(ConnectionsTableCard), findsNothing);
-    expect(find.byType(ConnectionStatsCard), findsOneWidget);
-
-    await pumpDashboard(tester, const Size(1000, 560));
-    expect(rectOf(tester, ConnectionStatsCard).height, 112);
+    await pumpDashboard(tester, const Size(1000, 500));
     expect(scrollExtentOf(tester), greaterThan(0));
     expect(find.byType(Scrollable), findsOneWidget);
-    expect(tester.takeException(), isNull);
-
-    await teardown(tester);
-  });
-
-  testWidgets('the tables take the bottom row once it holds a few '
-      'connections', (tester) async {
-    await pumpDashboard(tester, const Size(924, 737));
-
-    final table = rectOf(tester, ConnectionsTableCard);
-    expect(table.height, lessThan(240));
-    expect(
-      table.height,
-      greaterThanOrEqualTo(
-        connectionsTableMinHeight(DashboardDensity.compact, 1),
-      ),
-    );
-    expect(find.byType(ConnectionStatsCard), findsNothing);
-    expect(tester.takeException(), isNull);
-
-    await teardown(tester);
-  });
-
-  testWidgets('a wide window centres columns that stop growing', (
-    tester,
-  ) async {
-    await pumpDashboard(tester, const Size(2560, 1440));
-
-    final current = rectOf(tester, CurrentOutboundCard);
-    final memory = rectOf(tester, MemoryInfo);
-    expect(rectOf(tester, SpeedCard).width, 440);
-    expect(current.left - 16, closeTo(2560 - 24 - memory.right, 0.01));
-    expect(rectOf(tester, ConnectionsTableCard).bottom, 1440 - 24);
     expect(tester.takeException(), isNull);
 
     await teardown(tester);
@@ -307,7 +225,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 900);
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(rectOf(tester, OutboundModeBar).width, 800 - 16 - 24);
+    expect(rectOf(tester, OutboundModeBar).width, 800 - 18 - 24);
 
     tester.view.physicalSize = const Size(1440, 900);
     await tester.pump();
@@ -317,7 +235,9 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('larger text grows the box of every line', (tester) async {
+  testWidgets('larger text grows the box of every line without clipping', (
+    tester,
+  ) async {
     container.listen(localIpProvider, (_, _) {});
     container.read(localIpProvider.notifier).value = '192.168.100.200';
     List<String> clipped() => [
@@ -329,8 +249,8 @@ void main() {
           paragraph.text.toPlainText(),
     ];
     for (final (size, platform) in const [
-      (Size(1440, 900), SupportPlatform.MacOS),
-      (Size(1000, 1000), SupportPlatform.MacOS),
+      (Size(1440, 900), SupportPlatform.Windows),
+      (Size(1000, 1000), SupportPlatform.Windows),
       (Size(412, 915), SupportPlatform.Android),
     ]) {
       for (final textScale in const [1.2, 1.4]) {
@@ -348,9 +268,8 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('a mid-width window stacks the same cards in two columns', (
-    tester,
-  ) async {
+  testWidgets('a mid-width window uses a clean two-column Liquid Glass Bento '
+      'flow', (tester) async {
     await pumpDashboard(tester, const Size(800, 900));
     final gap = cardSpacingOf(
       tester.element(find.byType(CurrentOutboundCard)),
@@ -358,22 +277,20 @@ void main() {
     );
 
     final current = rectOf(tester, CurrentOutboundCard);
-    final upload = rectOf(tester, SpeedCard);
     final mode = rectOf(tester, OutboundModeBar);
     final tun = tester.getRect(find.byType(NetworkTakeoverTile).last);
-    final intranet = rectOf(tester, IntranetIpCard);
+    final speed = rectOf(tester, SpeedCard);
     final profile = rectOf(tester, ProfilesCard);
-
-    expect(current.width, 800 - 16 - 24);
-    expect(current.width, closeTo(upload.width * 2 + gap, 0.01));
-    expect(mode.width, current.width);
-    expect(tun.width, closeTo(upload.width, 0.01));
-    expect(intranet.top, tun.bottom + gap);
-    expect(profile.top, intranet.top);
-    expect(profile.left, closeTo(intranet.right + gap, 0.01));
     final service = rectOf(tester, ServiceStatusCard);
-    expect(service.width, closeTo(upload.width, 0.01));
-    expect(rectOf(tester, MemoryInfo).top, service.top);
+
+    expect(current.width, 800 - 18 - 24);
+    expect(mode.width, current.width);
+    expect(speed.width, closeTo((current.width - gap) / 2, 0.01));
+    expect(tun.width, closeTo(speed.width, 0.01));
+    expect(speed.top, tun.bottom + gap);
+    expect(profile.top, speed.bottom + gap);
+    expect(service.top, profile.top);
+    expect(service.left, closeTo(profile.right + gap, 0.01));
     expect(find.byType(OutboundModeCard), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -384,7 +301,7 @@ void main() {
     );
     final stats = rectOf(tester, ConnectionStatsCard);
     final groups = rectOf(tester, ProxyGroupsSummaryCard);
-    expect(stats.width, closeTo(upload.width, 0.01));
+    expect(stats.width, closeTo(speed.width, 0.01));
     expect(groups.top, stats.top);
     expect(groups.left, closeTo(stats.right + gap, 0.01));
     expect(find.byType(ConnectionsTableCard), findsNothing);
@@ -394,9 +311,8 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('larger text grows the rows and narrows the grid', (
-    tester,
-  ) async {
+  testWidgets('larger text grows rows proportionally and folds narrow windows '
+      'cleanly', (tester) async {
     await pumpDashboard(tester, const Size(1400, 1000), textScale: 1.2);
     expect(
       rectOf(tester, CurrentOutboundCard).height,
@@ -406,7 +322,7 @@ void main() {
 
     await pumpDashboard(tester, const Size(1000, 1000), textScale: 1.2);
     final current = rectOf(tester, CurrentOutboundCard);
-    expect(current.width, 1000 - 16 - 24);
+    expect(current.width, 1000 - 18 - 24);
     expect(current.height, closeTo(208 * 1.2, 0.01));
     expect(tester.takeException(), isNull);
 
@@ -449,8 +365,8 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('a tablet or a landscape phone gets the same grid, the VPN '
-      'switch in place of the takeover', (tester) async {
+  testWidgets('a tablet or a landscape phone gets the desktop workspace with '
+      'VPN switch in place of takeover', (tester) async {
     for (final size in const [Size(1280, 800), Size(915, 412)]) {
       await pumpDashboard(tester, size, platform: SupportPlatform.Android);
 

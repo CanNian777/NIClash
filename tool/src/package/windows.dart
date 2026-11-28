@@ -35,7 +35,14 @@ String renderInnoScript(String template, Map<String, String> variables) {
 
 String isccPath() {
   final configured = Platform.environment['INNO_SETUP_PATH'];
-  for (final dir in [?configured, r'C:\Program Files (x86)\Inno Setup 6']) {
+  final localAppData = Platform.environment['LOCALAPPDATA'];
+  for (final dir in [
+    ?configured,
+    if (localAppData != null && localAppData.isNotEmpty)
+      p.join(localAppData, 'Programs', 'Inno Setup 6'),
+    r'C:\Program Files (x86)\Inno Setup 6',
+    r'C:\Program Files\Inno Setup 6',
+  ]) {
     final iscc = p.join(dir, 'ISCC.exe');
     if (File(iscc).existsSync()) return iscc;
   }

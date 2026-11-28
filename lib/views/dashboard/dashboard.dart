@@ -15,11 +15,11 @@ import 'layout.dart';
 import 'widget_registry.dart';
 import 'widgets/widgets.dart';
 
-// Narrower columns leave a pair of service cells too tight for a status, so
-// the grid stacks them in one.
 const _servicePairColumnMin = 290.0;
 
-const _maxColumnWidth = 440.0;
+const _desktopMaxCanvasWidth = 1520.0;
+const _desktopSplitMinWidth = 860.0;
+const _telemetryThreeColMinWidth = 668.0;
 
 class DashboardView extends ConsumerStatefulWidget {
   const DashboardView({super.key, this.platform});
@@ -119,9 +119,13 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   }
 }
 
-/// Four columns fill the window, the tables taking what the rows above them
-/// leave. A window too short for the tables, and every two column one, gets
-/// the summary cards instead, so no list scrolls inside a page that scrolls.
+/// Liquid Glass macOS/iOS 26 inspired asymmetric Bento desktop workspace:
+/// - Wide windows: Left "Command Stage" (Hero power orb + Mode capsule +
+///   Takeover switches + live Proxy Groups wall) paired beside Right
+///   "Telemetry Workspace" (Download/Upload curves + Service Status + Active
+///   Profile / LAN / Memory + full-width Live Connections table).
+/// - Medium windows: Clean two-column glass Bento flow with zero horizontal
+///   crowding or nested scroll conflicts.
 class _DesktopDashboard extends StatelessWidget {
   const _DesktopDashboard({
     required this.platform,
@@ -139,159 +143,242 @@ class _DesktopDashboard extends StatelessWidget {
     final compact = density.isCompact;
     final scale = DashboardDensityScope.scaleOf(context);
     final base = EdgeInsetsDirectional.fromSTEB(
-      16,
+      18,
       context.contentTopPadding,
       24,
       24 + MediaQuery.paddingOf(context).bottom,
     );
-    final topHeight = (compact ? 176 : 208) * scale;
-    final controlHeight = (compact ? 56 : 64) * scale;
-    final middleHeight = (compact ? 152 : 176) * scale;
-    final tablesHeight = connectionsTableMinHeight(density, scale);
+
+    final heroHeight = (compact ? 176 : 208) * scale;
+    final modeHeight = (compact ? 54 : 60) * scale;
+    final hasTakeover = DashboardWidget.networkTakeover.platforms.contains(
+      platform,
+    );
+    final takeoverHeight = hasTakeover
+        ? (compact ? 56 : 62) * scale
+        : modeHeight;
+    final cardRowHeight = (compact ? 152 : 176) * scale;
     final summaryHeight = (compact ? 112 : 120) * scale;
+    final tablesMinHeight = connectionsTableMinHeight(density, scale);
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final room =
-            constraints.maxWidth - base.horizontal - gap * (columns - 1);
-        final column = math.min(room / columns, _maxColumnWidth * scale);
-        final inset = (room - column * columns) / 2;
+        final rawWidth = math.max(0.0, constraints.maxWidth - base.horizontal);
+        final canvasWidth = math.min(rawWidth, _desktopMaxCanvasWidth * scale);
+        final extraInset = (rawWidth - canvasWidth) / 2;
         final padding = base.copyWith(
-          start: base.start + inset,
-          end: base.end + inset,
+          start: base.start + extraInset,
+          end: base.end + extraInset,
         );
-        double span(int columns) => column * columns + gap * (columns - 1);
-        Widget row(List<(int, Widget)> cards) => Row(
+
+        Widget sized(double height, Widget child) =>
+            SizedBox(height: height, child: child);
+
+        Widget rowOf(List<Widget> children) => Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: gap,
           children: [
-            for (final (columns, card) in cards)
-              SizedBox(
-                width: span(columns),
-                child: RepaintBoundary(child: card),
-              ),
+            for (final child in children)
+              Expanded(child: RepaintBoundary(child: child)),
           ],
         );
-        Widget sized(double height, Widget child) =>
-            SizedBox(height: height, child: child);
-        final switches =
-            DashboardWidget.networkTakeover.platforms.contains(platform)
-            ? const [
-                (1, NetworkTakeoverTile(TakeoverSwitch.systemProxy)),
-                (1, NetworkTakeoverTile(TakeoverSwitch.tun)),
-              ]
-            : const [(2, VpnTile())];
-        final half = columns ~/ 2;
-        final summaries = row([
-          (half, const ConnectionStatsCard()),
-          (half, const ProxyGroupsSummaryCard()),
-        ]);
-        if (columns == 2) {
+
+        final takeoverWidget = hasTakeover
+            ? rowOf(const [
+                NetworkTakeoverTile(TakeoverSwitch.systemProxy),
+                NetworkTakeoverTile(TakeoverSwitch.tun),
+              ])
+            : const RepaintBoundary(child: VpnTile());
+
+        // Medium desktop windows: clean centered 2-column Liquid Glass Bento.
+        if (columns == 2 || canvasWidth < _desktopSplitMinWidth * scale) {
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: padding,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: gap,
               children: [
                 sized(
-                  topHeight,
+                  heroHeight,
                   const RepaintBoundary(child: CurrentOutboundCard()),
                 ),
                 sized(
-                  topHeight,
-                  row(const [
-                    (1, SpeedCard(direction: TrafficDirection.upload)),
-                    (1, SpeedCard(direction: TrafficDirection.download)),
+                  modeHeight,
+                  const RepaintBoundary(child: OutboundModeBar()),
+                ),
+                sized(takeoverHeight, takeoverWidget),
+                sized(
+                  cardRowHeight,
+                  rowOf(const [
+                    SpeedCard(direction: TrafficDirection.download),
+                    SpeedCard(direction: TrafficDirection.upload),
                   ]),
                 ),
                 sized(
-                  controlHeight,
-                  const RepaintBoundary(child: OutboundModeBar()),
-                ),
-                sized(controlHeight, row(switches)),
-                sized(
-                  middleHeight,
-                  row(const [(1, IntranetIpCard()), (1, ProfilesCard())]),
+                  cardRowHeight,
+                  rowOf(const [ProfilesCard(), ServiceStatusCard()]),
                 ),
                 sized(
-                  middleHeight,
-                  row(const [(1, ServiceStatusCard()), (1, MemoryInfo())]),
+                  cardRowHeight,
+                  rowOf(const [IntranetIpCard(), MemoryInfo()]),
                 ),
-                sized(summaryHeight, summaries),
+                sized(
+                  summaryHeight,
+                  rowOf(const [
+                    ConnectionStatsCard(),
+                    ProxyGroupsSummaryCard(),
+                  ]),
+                ),
               ],
             ),
           );
         }
-        final rows = [
-          sized(
-            topHeight,
-            row(const [
-              (2, CurrentOutboundCard()),
-              (1, SpeedCard(direction: TrafficDirection.upload)),
-              (1, SpeedCard(direction: TrafficDirection.download)),
-            ]),
-          ),
-          sized(
-            controlHeight,
-            row([(2, const OutboundModeBar()), ...switches]),
-          ),
-          sized(
-            middleHeight,
-            row([
-              (1, const IntranetIpCard()),
-              (1, const ProfilesCard()),
-              (
-                1,
-                ServiceStatusCard(
-                  columns: column >= _servicePairColumnMin * scale ? 2 : 1,
+
+        // Wide desktop windows: Asymmetric Stage (Command Left / Telemetry Right).
+        final stageGap = math.max(gap, 16.0);
+        final leftWidth = (canvasWidth * 0.36).clamp(
+          352.0 * scale,
+          444.0 * scale,
+        );
+        final rightWidth = math.max(0.0, canvasWidth - leftWidth - stageGap);
+        final threeTelemetryCols =
+            rightWidth >= _telemetryThreeColMinWidth * scale;
+        final serviceCardWidth = threeTelemetryCols
+            ? math.max(0.0, (rightWidth - gap * 2) / 3)
+            : math.max(0.0, (rightWidth - gap) / 2);
+        final serviceColumns = serviceCardWidth >= _servicePairColumnMin * scale
+            ? 2
+            : 1;
+
+        final leftTopHeight = heroHeight + modeHeight + takeoverHeight + gap * 3;
+        final rightRowHeight = threeTelemetryCols
+            ? cardRowHeight
+            : (compact ? 152 : 164) * scale;
+        final rightTopRows = threeTelemetryCols ? 2 : 3;
+        final rightTopHeight =
+            rightRowHeight * rightTopRows + gap * rightTopRows;
+        final viewportContentHeight = math.max(
+          0.0,
+          constraints.maxHeight - padding.vertical,
+        );
+        final minBottomHeight = math.max(
+          viewportContentHeight - math.max(leftTopHeight, rightTopHeight),
+          0.0,
+        );
+        final showLiveTables = minBottomHeight >= tablesMinHeight;
+        final stageHeight = showLiveTables
+            ? viewportContentHeight
+            : math.max(
+                viewportContentHeight,
+                math.max(leftTopHeight, rightTopHeight) + summaryHeight,
+              );
+        final leftBottomHeight = math.max(
+          summaryHeight,
+          stageHeight - leftTopHeight,
+        );
+        final rightBottomHeight = math.max(
+          summaryHeight,
+          stageHeight - rightTopHeight,
+        );
+
+        final rightTopWidgets = threeTelemetryCols
+            ? [
+                sized(
+                  rightRowHeight,
+                  rowOf([
+                    const SpeedCard(direction: TrafficDirection.download),
+                    const SpeedCard(direction: TrafficDirection.upload),
+                    ServiceStatusCard(columns: serviceColumns),
+                  ]),
                 ),
-              ),
-              (1, const MemoryInfo()),
-            ]),
-          ),
-        ];
-        final rowsHeight =
-            padding.vertical +
-            topHeight +
-            controlHeight +
-            middleHeight +
-            gap * 3;
-        final tablesFit = constraints.maxHeight >= rowsHeight + tablesHeight;
-        final fills = constraints.maxHeight >= rowsHeight + summaryHeight;
+                sized(
+                  rightRowHeight,
+                  rowOf(const [
+                    ProfilesCard(),
+                    IntranetIpCard(),
+                    MemoryInfo(),
+                  ]),
+                ),
+              ]
+            : [
+                sized(
+                  rightRowHeight,
+                  rowOf(const [
+                    SpeedCard(direction: TrafficDirection.download),
+                    SpeedCard(direction: TrafficDirection.upload),
+                  ]),
+                ),
+                sized(
+                  rightRowHeight,
+                  rowOf([
+                    const ProfilesCard(),
+                    ServiceStatusCard(columns: serviceColumns),
+                  ]),
+                ),
+                sized(
+                  rightRowHeight,
+                  rowOf(const [IntranetIpCard(), MemoryInfo()]),
+                ),
+              ];
+
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
+          padding: padding,
           child: SizedBox(
-            height: fills ? constraints.maxHeight : null,
-            child: Padding(
-              padding: padding,
-              child: Column(
-                spacing: gap,
-                children: [
-                  ...rows,
-                  if (tablesFit)
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: gap,
-                        children: const [
-                          Expanded(
-                            flex: 3,
-                            child: RepaintBoundary(
-                              child: ConnectionsTableCard(),
-                            ),
-                          ),
-                          Expanded(
-                            flex: 2,
-                            child: RepaintBoundary(child: ProxyGroupsCard()),
-                          ),
-                        ],
+            height: stageHeight,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: stageGap,
+              children: [
+                SizedBox(
+                  width: leftWidth,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: gap,
+                    children: [
+                      sized(
+                        heroHeight,
+                        const RepaintBoundary(child: CurrentOutboundCard()),
                       ),
-                    )
-                  else if (fills)
-                    Expanded(child: summaries)
-                  else
-                    sized(summaryHeight, summaries),
-                ],
-              ),
+                      sized(
+                        modeHeight,
+                        const RepaintBoundary(child: OutboundModeBar()),
+                      ),
+                      sized(takeoverHeight, takeoverWidget),
+                      if (showLiveTables)
+                        const Expanded(
+                          child: RepaintBoundary(child: ProxyGroupsCard()),
+                        )
+                      else
+                        sized(
+                          leftBottomHeight,
+                          const RepaintBoundary(
+                            child: ProxyGroupsSummaryCard(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: gap,
+                    children: [
+                      ...rightTopWidgets,
+                      if (showLiveTables)
+                        const Expanded(
+                          child: RepaintBoundary(child: ConnectionsTableCard()),
+                        )
+                      else
+                        sized(
+                          rightBottomHeight,
+                          const RepaintBoundary(child: ConnectionStatsCard()),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         );

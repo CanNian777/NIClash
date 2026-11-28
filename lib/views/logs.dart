@@ -143,6 +143,7 @@ class _LogsViewState extends ConsumerState<LogsView>
           child: body,
           builder: (context, body) {
             return Scaffold(
+              backgroundColor: Colors.transparent,
               iconActions: [
                 if (_filters.options.value.isNotEmpty)
                   IconButtonData(
