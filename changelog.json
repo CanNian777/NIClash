@@ -2,6 +2,24 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.15",
+      "tag": "v1.0.15",
+      "date": "2026-11-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "mode-switch-in-flight-reconciliation",
+              "scope": "core",
+              "text": "Fix a mode-switch race where tapping back to Rule while a Global updateConfig was already in flight left the UI showing Rule while Core applied Global; unsent switches are dropped immediately while dispatched switches are awaited serially before reconciling Core to the latest mode, keeping UI aligned with Core's confirmed mode with error feedback and retry on failure"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.14",
       "tag": "v1.0.14",
       "date": "2026-11-30",

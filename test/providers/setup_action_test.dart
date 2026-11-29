@@ -3249,5 +3249,278 @@ void main() {
         verifyNever(() => core.changeProxy(any()));
       },
     );
+
+    test(
+      'waits for an already-dispatched global updateConfig and then sends rule when user taps back to rule',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final globalGate = Completer<void>();
+        final updatedModes = <Mode>[];
+        var activeUpdates = 0;
+        var maxConcurrentUpdates = 0;
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          updatedModes.add(params.mode);
+          activeUpdates++;
+          if (activeUpdates > maxConcurrentUpdates) {
+            maxConcurrentUpdates = activeUpdates;
+          }
+          try {
+            if (params.mode == Mode.global) {
+              await globalGate.future;
+            }
+          } finally {
+            activeUpdates--;
+          }
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'DispatchedGlobalThenRule');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'NodeA',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        final setup = scoped.read(setupActionProvider.notifier);
+        setup.changeMode(Mode.global);
+        await Future<void>.delayed(Duration.zero);
+
+        // updateConfig(global) is already in flight while UI still shows rule.
+        expect(updatedModes, [Mode.global]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+
+        // User taps back to rule before Core confirms global.
+        setup.changeMode(Mode.rule);
+        await Future<void>.delayed(Duration.zero);
+
+        // Must NOT send rule concurrently before global completes.
+        expect(updatedModes, [Mode.global]);
+
+        // Core finishes applying global; worker must then send rule sequentially.
+        globalGate.complete();
+        await pumpEventQueue();
+
+        expect(maxConcurrentUpdates, 1);
+        expect(updatedModes, [Mode.global, Mode.rule]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+      },
+    );
+
+    test(
+      'reflects Core-confirmed global mode and allows retrying rule when follow-up rule switch fails',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final globalGate = Completer<void>();
+        var failRule = true;
+        final updatedModes = <Mode>[];
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          updatedModes.add(params.mode);
+          if (params.mode == Mode.global) {
+            await globalGate.future;
+            return;
+          }
+          if (params.mode == Mode.rule && failRule) {
+            throw const CoreMethodException(
+              code: 'update_failed',
+              message: 'rule switch rejected',
+            );
+          }
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'FollowUpRuleFailure');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'NodeA',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        final setup = scoped.read(setupActionProvider.notifier);
+        setup.changeMode(Mode.global);
+        await Future<void>.delayed(Duration.zero);
+        setup.changeMode(Mode.rule);
+
+        globalGate.complete();
+        await pumpEventQueue();
+
+        // Core confirmed global and rejected rule: UI must truthfully show global.
+        expect(updatedModes, [Mode.global, Mode.rule]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.global);
+
+        // User retries rule once Core recovers.
+        failRule = false;
+        setup.changeMode(Mode.rule);
+        await pumpEventQueue();
+
+        expect(updatedModes, [Mode.global, Mode.rule, Mode.rule]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+      },
+    );
+
+    test(
+      'skips redundant rule switch when an in-flight global updateConfig fails after user taps back to rule',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final globalGate = Completer<void>();
+        final updatedModes = <Mode>[];
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          updatedModes.add(params.mode);
+          if (params.mode == Mode.global) {
+            await globalGate.future;
+          }
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'FailedGlobalThenRule');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'NodeA',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        final setup = scoped.read(setupActionProvider.notifier);
+        setup.changeMode(Mode.global);
+        await Future<void>.delayed(Duration.zero);
+        setup.changeMode(Mode.rule);
+
+        globalGate.completeError(
+          const CoreMethodException(code: 'update_failed', message: 'failed'),
+        );
+        await pumpEventQueue();
+
+        // Core never left rule; no redundant updateConfig(rule) should be sent.
+        expect(updatedModes, [Mode.global]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+      },
+    );
+
+    test(
+      'drops intermediate unsent mode taps and sends only the final mode after an in-flight updateConfig completes',
+      () async {
+        final core = _MockCoreHandlerInterface();
+        final globalGate = Completer<void>();
+        final updatedModes = <Mode>[];
+        when(() => core.updateConfig(any())).thenAnswer((invocation) async {
+          final params = invocation.positionalArguments.single as UpdateParams;
+          updatedModes.add(params.mode);
+          if (params.mode == Mode.global) {
+            await globalGate.future;
+          }
+        });
+        when(() => core.resetConnections()).thenAnswer((_) async {});
+        when(() => core.closeConnections()).thenAnswer((_) async {});
+
+        final profile = Profile.normal(label: 'CoalesceRapidTaps');
+        final scoped = ProviderContainer(
+          overrides: [
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+            setupActionProvider.overrideWith(SetupAction.new),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        globalState.container = scoped;
+        scoped.listen(patchClashConfigProvider, (_, _) {});
+        scoped.listen(profilesProvider, (_, _) {});
+        scoped.listen(groupsProvider, (_, _) {});
+        scoped.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+        scoped.read(groupsProvider.notifier).value = [
+          Group(
+            type: GroupType.Selector,
+            name: GroupName.GLOBAL.name,
+            hidden: true,
+            now: 'NodeA',
+            all: const [
+              Proxy(name: 'DIRECT', type: 'Direct'),
+              Proxy(name: 'NodeA', type: 'Shadowsocks'),
+            ],
+          ),
+        ];
+
+        final setup = scoped.read(setupActionProvider.notifier);
+        setup.changeMode(Mode.global);
+        await Future<void>.delayed(Duration.zero);
+
+        // Rapid taps while global is in flight: direct is never sent and is
+        // replaced by rule.
+        setup.changeMode(Mode.direct);
+        setup.changeMode(Mode.rule);
+        globalGate.complete();
+        await pumpEventQueue();
+
+        expect(updatedModes, [Mode.global, Mode.rule]);
+        expect(scoped.read(patchClashConfigProvider).mode, Mode.rule);
+      },
+    );
   });
 }
