@@ -358,14 +358,20 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   );
   // When IPv6 fake-ip is active without an explicit IPv6 pool, mihomo leaves
   // fakePool6 nil and replies with empty AAAA records; populate a safe RFC 5180
-  // pool unless the profile or user override already specified one.
+  // pool unless the profile or user override already specified one. Also remap
+  // profile-supplied ULA fake-ip-range6 (fc00::/7) when private-route bypass is
+  // enabled so Android's VpnService exclusion of fc00::/7 never drops IPv6 fake-ip.
   final fakeIpRange6 = rawDns['fake-ip-range6'];
+  final fakeIpRange6Text = fakeIpRange6 is String ? fakeIpRange6.trim() : '';
+  final conflictsWithPrivateBypass =
+      data.bypassPrivateRoute &&
+      RegExp(r'^f[cd][0-9a-f]{0,2}:', caseSensitive: false)
+          .hasMatch(fakeIpRange6Text);
   if (rawDns['enable'] == true &&
       rawDns['ipv6'] == true &&
       rawDns['enhanced-mode'] == 'fake-ip' &&
       !overrides.dnsOverrideKeys.contains(DnsOverrideKey.fakeIpRange6) &&
-      (fakeIpRange6 == null ||
-          (fakeIpRange6 is String && fakeIpRange6.trim().isEmpty))) {
+      (fakeIpRange6Text.isEmpty || conflictsWithPrivateBypass)) {
     rawDns['fake-ip-range6'] = defaultFakeIpRange6;
   }
   mitm.network.applyToDns(rawDns);

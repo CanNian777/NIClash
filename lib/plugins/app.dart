@@ -18,12 +18,20 @@ const _platformProbeTimeout = Duration(seconds: 2);
 // The status codes of Android's PackageInstaller and DownloadManager.
 const _packageInstallSucceeded = 0;
 const _packageInstallAborted = 3;
+const _packageInstallPermissionRequired = -100;
 const _downloadSuccessful = 8;
 const _downloadFailed = 16;
 const _downloadPollInterval = Duration(milliseconds: 500);
 
+bool packageInstallSucceeded(int status) => status == _packageInstallSucceeded;
+
+bool packageInstallPermissionRequired(int status) =>
+    status == _packageInstallPermissionRequired;
+
 bool packageInstallFailed(int status) =>
-    status != _packageInstallSucceeded && status != _packageInstallAborted;
+    status != _packageInstallSucceeded &&
+    status != _packageInstallAborted &&
+    status != _packageInstallPermissionRequired;
 
 class App extends AppIconSource {
   static App? _instance;

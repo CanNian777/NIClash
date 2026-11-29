@@ -16,16 +16,20 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var messenger: BinaryMessenger
     private lateinit var channel: MethodChannel
     private lateinit var coreChannel: MethodChannel
     private lateinit var scope: CoroutineScope
+    private val stateDispatcher = Dispatchers.Default.limitedParallelism(1)
     private val gson = Gson()
+    @Volatile
     private var commandRevision = 0
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -107,7 +111,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private fun syncState(call: MethodCall, result: MethodChannel.Result) {
         val data = call.arguments as? String
-        scope.launch {
+        scope.launch(stateDispatcher) {
             val state = runCatching {
                 gson.fromJson(data, SharedState::class.java)
             }.getOrNull()
@@ -122,14 +126,18 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private fun start(call: MethodCall, result: MethodChannel.Result) {
         commandRevision = call.arguments as? Int ?: commandRevision
-        ServiceState.requestStart()
-        result.success(true)
+        scope.launch(stateDispatcher) {
+            ServiceState.requestStart()
+            result.success(true)
+        }
     }
 
     private fun stop(call: MethodCall, result: MethodChannel.Result) {
         commandRevision = call.arguments as? Int ?: commandRevision
-        ServiceState.requestStop()
-        result.success(true)
+        scope.launch(stateDispatcher) {
+            ServiceState.requestStop()
+            result.success(true)
+        }
     }
 
     // Read on the platform thread, where start and stop arrive: revision and intent are one instant.

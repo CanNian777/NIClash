@@ -46,16 +46,19 @@ android {
 
     defaultConfig {
         applicationId = "io.niclash.proxy"
-        minSdk = flutter.minSdkVersion
+        minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // When building a single-ABI APK without --split-per-abi, strip
-        // third-party plugin JNI libs for unrequested ABIs so the APK only
-        // declares architectures that actually bundle libflutter.so / libclash.so.
-        if (!isSplitPerAbi && requestedTargetAbis.isNotEmpty()) {
+        // When building without --split-per-abi, restrict native libraries to
+        // supported ABIs so universal APKs/AABs never bundle x86 plugin libs
+        // without matching libflutter.so / libclash.so.
+        if (!isSplitPerAbi) {
+            val allowedAbis = requestedTargetAbis.ifEmpty {
+                flutterTargetPlatformToAbi.values
+            }
             ndk {
-                abiFilters.addAll(requestedTargetAbis)
+                abiFilters.addAll(allowedAbis)
             }
         }
     }

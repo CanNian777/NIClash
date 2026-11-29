@@ -2399,9 +2399,10 @@ extension PatchClashConfigExt on PatchClashConfig {
   UpdateParams toUpdateParams({
     required List<String> authentication,
     required CoreOptions options,
+    bool includeTun = true,
   }) {
     return UpdateParams(
-      tun: tun,
+      tun: includeTun ? tun : defaultClashConfig.tun,
       authentication: authentication,
       allowLan: allowLan,
       findProcessMode: findProcessMode,

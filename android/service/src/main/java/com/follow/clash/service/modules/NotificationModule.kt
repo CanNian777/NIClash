@@ -1,21 +1,23 @@
 package com.follow.clash.service.modules
 
+import android.app.Notification
 import android.app.Notification.FOREGROUND_SERVICE_IMMEDIATE
+import android.app.NotificationManager
 import android.app.Service
-import android.app.Service.STOP_FOREGROUND_REMOVE
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
+import com.follow.clash.common.BroadcastAction
 import com.follow.clash.common.Components
 import com.follow.clash.common.GlobalState
-import com.follow.clash.common.QuickAction
+import com.follow.clash.common.broadcastPendingIntent
 import com.follow.clash.common.ensureNotificationChannel
-import com.follow.clash.common.quickIntent
 import com.follow.clash.common.receiveBroadcastFlow
 import com.follow.clash.common.startForeground
+import com.follow.clash.common.stopForegroundCompat
 import com.follow.clash.common.toPendingIntent
 import com.follow.clash.service.R
 import com.follow.clash.service.ServiceConfig
@@ -38,15 +40,71 @@ private data class ExtendedNotificationParams(
     val contentText: String,
 )
 
+private fun createBaseNotificationBuilder(service: Service): NotificationCompat.Builder {
+    val intent = Intent(Intent.ACTION_MAIN).apply {
+        addCategory(Intent.CATEGORY_LAUNCHER)
+        component = Components.mainActivity
+        addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP,
+        )
+    }
+    val largeIcon = runCatching {
+        BitmapFactory.decodeResource(service.resources, R.drawable.ic_notification_avatar)
+    }.getOrNull()
+
+    return NotificationCompat.Builder(
+        service,
+        GlobalState.NOTIFICATION_CHANNEL,
+    ).apply {
+        setSmallIcon(R.drawable.ic_service)
+        largeIcon?.let(::setLargeIcon)
+        setColor(0xFF2EA7F2.toInt())
+        setContentTitle("NIClash")
+        setContentIntent(intent.toPendingIntent)
+        setPriority(NotificationCompat.PRIORITY_LOW)
+        setCategory(NotificationCompat.CATEGORY_SERVICE)
+        setOngoing(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            foregroundServiceBehavior = FOREGROUND_SERVICE_IMMEDIATE
+        }
+        setShowWhen(true)
+        setOnlyAlertOnce(true)
+    }
+}
+
+/**
+ * Promotes the service to foreground immediately inside [Service.onStartCommand]
+ * so cold starts (Always-On VPN, QS tile, launcher shortcuts) always satisfy
+ * Android 12+ foreground-service start deadlines before Core initialization completes.
+ */
+internal fun Service.startForegroundPlaceholder() {
+    ensureNotificationChannel()
+    val params = ServiceConfig.notificationParams.value
+    val title = params.title.takeIf { it.isNotBlank() } ?: "NIClash"
+    val notification: Notification = createBaseNotificationBuilder(this)
+        .setContentTitle(title)
+        .build()
+    startForeground(notification)
+}
+
 internal class NotificationModule(
     private val service: Service,
     private val scope: CoroutineScope,
 ) : ServiceModule {
     private val speedTexts = SpeedTextReader()
+    private val notificationLock = Any()
+    private var isForeground = false
+    private var isStopped = false
+
+    private val notificationManager by lazy {
+        service.getSystemService<NotificationManager>()
+    }
 
     private val NotificationParams.extended: ExtendedNotificationParams
         get() = ExtendedNotificationParams(
-            title,
+            title.takeIf { it.isNotBlank() } ?: "NIClash",
             stopText,
             showStopAction,
             speedTexts.read(onlyStatisticsProxy),
@@ -54,6 +112,10 @@ internal class NotificationModule(
 
     override fun start() {
         service.ensureNotificationChannel()
+        synchronized(notificationLock) {
+            isStopped = false
+            isForeground = false
+        }
         update(ServiceConfig.notificationParams.value.extended)
         scope.launch {
             // Some ROMs, vivo's among them, drop updates posted behind the
@@ -89,40 +151,16 @@ internal class NotificationModule(
     private fun isScreenOn() =
         service.getSystemService<PowerManager>()?.isInteractive ?: true
 
-    private val notificationLargeIcon by lazy {
-        runCatching {
-            BitmapFactory.decodeResource(service.resources, R.drawable.ic_notification_avatar)
-        }.getOrNull()
-    }
-
     private val notificationBuilder: NotificationCompat.Builder by lazy {
-        val intent = Intent().setComponent(Components.mainActivity)
-
-        NotificationCompat.Builder(
-            service,
-            GlobalState.NOTIFICATION_CHANNEL,
-        ).apply {
-            setSmallIcon(R.drawable.ic_service)
-            notificationLargeIcon?.let(::setLargeIcon)
-            setColor(0xFF2EA7F2.toInt())
-            setContentTitle("NIClash")
-            setContentIntent(intent.toPendingIntent)
-            setPriority(NotificationCompat.PRIORITY_LOW)
-            setCategory(NotificationCompat.CATEGORY_SERVICE)
-            setOngoing(true)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                foregroundServiceBehavior = FOREGROUND_SERVICE_IMMEDIATE
-            }
-            setShowWhen(true)
-            setOnlyAlertOnce(true)
-        }
+        createBaseNotificationBuilder(service)
     }
 
-    private val stopIntent by lazy { QuickAction.STOP.quickIntent.toPendingIntent }
+    private val stopIntent by lazy { BroadcastAction.NOTIFICATION_STOP.broadcastPendingIntent }
 
     private fun update(params: ExtendedNotificationParams) {
-        service.startForeground(
-            with(notificationBuilder) {
+        synchronized(notificationLock) {
+            if (isStopped) return
+            val notification = with(notificationBuilder) {
                 setContentTitle(params.title)
                 setContentText(params.contentText)
                 clearActions()
@@ -130,16 +168,24 @@ internal class NotificationModule(
                     addAction(0, params.stopText, stopIntent)
                 }
                 build()
-            },
-        )
+            }
+            if (!isForeground) {
+                service.startForeground(notification)
+                isForeground = true
+            } else {
+                val manager = notificationManager
+                if (manager != null) {
+                    manager.notify(GlobalState.NOTIFICATION_ID, notification)
+                } else {
+                    service.startForeground(notification)
+                }
+            }
+        }
     }
 
-    @Suppress("DEPRECATION")
-    override fun stop() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            service.stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            service.stopForeground(true)
-        }
+    override fun stop() = synchronized(notificationLock) {
+        isStopped = true
+        isForeground = false
+        service.stopForegroundCompat()
     }
 }

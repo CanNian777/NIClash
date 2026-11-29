@@ -148,7 +148,7 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
             result.error(ERROR_UNAVAILABLE, "Context not available", null)
             return
         }
-        refreshWifiNetworkCallback()
+        ensureWifiNetworkCallback()
         forgetGrantedDenials(ctx)
         result.success(
             if (missingPermission(ctx) == null) PERMISSION_GRANTED else PERMISSION_DENIED,
@@ -165,7 +165,7 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
             return
         }
         if (missingPermission(ctx) == null) {
-            refreshWifiNetworkCallback()
+            ensureWifiNetworkCallback()
             forgetGrantedDenials(ctx)
             result.success(PERMISSION_GRANTED)
             return
@@ -296,12 +296,17 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 result.success(ssid)
                 return
             }
-            pendingSsidResults.add(result)
-            hasPendingSsid = true
+            val wasRegistered = wifiNetworkCallback != null
             if (!registerWifiNetworkCallback()) {
-                completePendingSsidResults(ssid = null)
+                result.success(null)
                 return
             }
+            if (wasRegistered && !isActiveNetworkWifi()) {
+                result.success(null)
+                return
+            }
+            pendingSsidResults.add(result)
+            hasPendingSsid = true
             scheduleSsidTimeout()
             return
         }
@@ -314,10 +319,29 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         result.success(normalizeSsid(wm.connectionInfo?.ssid))
     }
 
+    private fun isActiveNetworkWifi(): Boolean {
+        val cm = connectivityManager ?: return false
+        val active = cm.activeNetwork ?: return false
+        val capabilities = cm.getNetworkCapabilities(active) ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                wifiInfoByNetwork.isNotEmpty())
+    }
+
     private fun currentSsid(): String? {
-        val activeNetwork = connectivityManager?.activeNetwork
+        val cm = connectivityManager
+        val activeNetwork = cm?.activeNetwork
+        val activeCapabilities = activeNetwork?.let(cm::getNetworkCapabilities)
         val info = activeNetwork?.let(wifiInfoByNetwork::get)
-            ?: wifiInfoByNetwork.values.firstOrNull()
+            ?: if (
+                activeCapabilities == null ||
+                activeCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                activeCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            ) {
+                wifiInfoByNetwork.values.firstOrNull()
+            } else {
+                null
+            }
         return normalizeSsid(info?.ssid)
     }
 
@@ -325,6 +349,15 @@ class WifiSsidPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         val normalized = ssid?.removeSurrounding("\"")
         return normalized?.takeIf {
             it.isNotEmpty() && it != WifiManager.UNKNOWN_SSID && it != "0x"
+        }
+    }
+
+    private fun ensureWifiNetworkCallback() {
+        val ctx = context ?: return
+        if (!hasForegroundLocation(ctx)) {
+            unregisterWifiNetworkCallback()
+        } else if (wifiNetworkCallback == null) {
+            registerWifiNetworkCallback()
         }
     }
 

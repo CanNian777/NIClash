@@ -11,6 +11,7 @@ UpdateParams updateParams(Ref ref) {
       (state) => state.toUpdateParams(
         authentication: authentication.credentials,
         options: options,
+        includeTun: !system.isAndroid,
       ),
     ),
   );
@@ -263,6 +264,12 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
   final routeAddress = ref.watch(vpnRouteAddressProvider.future);
   final modules = ref.watch(mitmModuleNetworkProvider.future);
   final tun = clashConfig.tun;
+  final rawBypassDomains =
+      (await modules).bypassDomain?.applyTo(networkSetting.bypassDomain) ??
+      networkSetting.bypassDomain;
+  final bypassDomain = rawBypassDomains
+      .where((entry) => entry.trim().toLowerCase() != windowsLocalBypass)
+      .toList();
   return VpnOptions(
     enable: vpnSetting.enable && !safeMode,
     stack: tun.stack.name,
@@ -275,9 +282,7 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     dnsHijacking: vpnSetting.dnsHijacking,
     accessControlProps: vpnSetting.accessControlProps,
     allowBypass: vpnSetting.allowBypass,
-    bypassDomain:
-        (await modules).bypassDomain?.applyTo(networkSetting.bypassDomain) ??
-        networkSetting.bypassDomain,
+    bypassDomain: bypassDomain,
     routeAddress: await routeAddress,
     mtu: tun.mtu,
     congestionController: tun.congestionController,

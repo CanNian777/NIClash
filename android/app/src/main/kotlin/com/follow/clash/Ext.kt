@@ -17,10 +17,13 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 val Application.sharedState: SharedState
     get() = try {
@@ -51,28 +54,36 @@ private val packageIconDir by lazy {
     File(cacheDir, "package_icons")
 }
 
+private val packageIconLocks = ConcurrentHashMap<String, Mutex>()
+
 suspend fun PackageManager.getPackageIconPath(packageName: String): String =
     withContext(Dispatchers.IO) {
         val iconDir = packageIconDir.apply { mkdirs() }
-        return@withContext try {
-            val lastUpdateTime = getPackageInfo(packageName, 0).lastUpdateTime
-            val packageDir = File(iconDir, packageName)
-            val iconFile = File(packageDir, "$lastUpdateTime.webp")
-            if (iconFile.exists()) {
-                return@withContext iconFile.absolutePath
-            }
-            packageDir.deleteRecursively()
-            packageDir.mkdirs()
+        val lock = packageIconLocks.computeIfAbsent(packageName) { Mutex() }
+        return@withContext lock.withLock {
+            try {
+                val lastUpdateTime = getPackageInfo(packageName, 0).lastUpdateTime
+                val packageDir = File(iconDir, packageName).apply { mkdirs() }
+                val iconFile = File(packageDir, "$lastUpdateTime.webp")
+                if (iconFile.exists()) {
+                    return@withLock iconFile.absolutePath
+                }
 
-            val icon = getApplicationIcon(packageName)
-            saveDrawableToFile(icon, iconFile)
-            iconFile.absolutePath
-        } catch (_: Exception) {
-            val defaultIconFile = File(iconDir, "default_icon.webp")
-            if (!defaultIconFile.exists()) {
-                saveDrawableToFile(defaultActivityIcon, defaultIconFile)
+                val icon = getApplicationIcon(packageName)
+                saveDrawableToFile(icon, iconFile)
+                packageDir.listFiles()?.forEach { stale ->
+                    if (stale.name != iconFile.name && stale.name.endsWith(".webp")) {
+                        stale.delete()
+                    }
+                }
+                iconFile.absolutePath
+            } catch (_: Exception) {
+                val defaultIconFile = File(iconDir, "default_icon.webp")
+                if (!defaultIconFile.exists()) {
+                    saveDrawableToFile(defaultActivityIcon, defaultIconFile)
+                }
+                defaultIconFile.absolutePath
             }
-            defaultIconFile.absolutePath
         }
     }
 

@@ -33,9 +33,12 @@ class FilesProvider : DocumentsProvider() {
         sortOrder: String?,
     ): Cursor {
         val result = MatrixCursor(projection ?: DEFAULT_DOCUMENT_COLUMNS)
+        val root = rootDir()
         val parentFile = resolveFile(parentDocumentId)
         parentFile.listFiles()?.forEach { file ->
-            includeFile(result, file)
+            if (!isRestricted(root, file)) {
+                includeFile(result, file)
+            }
         }
         return result
     }
@@ -90,17 +93,35 @@ class FilesProvider : DocumentsProvider() {
         }
     }
 
+    private fun rootDir(): File = context?.filesDir?.canonicalFile
+        ?: throw FileNotFoundException("App files directory is unavailable")
+
+    private fun isRestricted(root: File, file: File): Boolean {
+        val canonical = runCatching { file.canonicalFile }.getOrNull() ?: return true
+        if (canonical == root) return false
+        val relative = canonical.path.removePrefix("${root.path}${File.separator}")
+        val topSegment = relative.substringBefore(File.separatorChar)
+        if (topSegment in RESTRICTED_TOP_ENTRIES) {
+            return true
+        }
+        val name = canonical.name
+        return name.startsWith("database.sqlite") ||
+            name.endsWith(".db-wal") ||
+            name.endsWith(".db-shm") ||
+            name.endsWith(".db-journal") ||
+            name == "NIClash.lock"
+    }
+
     private fun resolveFile(documentId: String): File {
-        val root = context?.filesDir?.canonicalFile
-            ?: throw FileNotFoundException("App files directory is unavailable")
+        val root = rootDir()
         val file = try {
             if (documentId == ROOT_DOCUMENT_ID) root else File(documentId).canonicalFile
         } catch (error: IOException) {
             throw FileNotFoundException(error.message).apply { initCause(error) }
         }
         val isInsideRoot = file == root || file.path.startsWith("${root.path}${File.separator}")
-        if (!isInsideRoot) {
-            throw FileNotFoundException("Document is outside the app files directory")
+        if (!isInsideRoot || isRestricted(root, file)) {
+            throw FileNotFoundException("Document is outside the allowed app files directory")
         }
         return file
     }
@@ -108,6 +129,10 @@ class FilesProvider : DocumentsProvider() {
     private companion object {
         const val DEFAULT_ROOT_ID = "0"
         const val ROOT_DOCUMENT_ID = "/"
+        val RESTRICTED_TOP_ENTRIES = setOf(
+            "mitm",
+            "shared_preferences.json",
+        )
 
         val DEFAULT_DOCUMENT_COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,

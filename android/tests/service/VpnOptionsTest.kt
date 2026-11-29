@@ -142,6 +142,31 @@ class RouteAddressTest {
             options.getIpv4RouteAddress()
         }
     }
+
+    @Test
+    fun `isolates malformed IPv6 routes from valid IPv4 routes`() {
+        val options = optionsWithRoutes(listOf("192.168.1.0/24", "fd00::/999"))
+
+        val ipv4 = options.getIpv4RouteAddress()
+        assertEquals(1, ipv4.size)
+        assertEquals(24, ipv4.first().prefixLength)
+    }
+
+    @Test
+    fun `rejects non-literal hostnames without DNS lookup`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            "example.com/24".toCIDR()
+        }
+    }
+
+    @Test
+    fun `empty json decodes VpnOptions with non-null defaults`() {
+        val decoded = com.google.gson.Gson().fromJson("{}", VpnOptions::class.java)
+
+        assertTrue(decoded.routeAddress.isEmpty())
+        assertTrue(decoded.bypassDomain.isEmpty())
+        assertEquals(AccessControlMode.REJECT_SELECTED, decoded.accessControlProps.mode)
+    }
 }
 
 class TunOptionsTest {

@@ -11,6 +11,7 @@ enum class QuickAction {
 enum class BroadcastAction {
     VPN_START_REQUESTED,
     VPN_REVOKED,
+    NOTIFICATION_STOP,
 }
 
 enum class AccessControlMode {

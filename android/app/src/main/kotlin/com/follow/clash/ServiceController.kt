@@ -7,9 +7,11 @@ import android.content.ServiceConnection
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.intent
 import com.follow.clash.core.Core
+import com.follow.clash.service.ACTION_WARM_FOREGROUND
 import com.follow.clash.service.ManagedService
 import com.follow.clash.service.NetworkObserver
 import com.follow.clash.service.ProxyService
@@ -70,6 +72,17 @@ object ServiceController {
         Core.updateEventListener(callback)
     }
 
+    fun warmStartForeground(vpn: Boolean) {
+        val intent = (if (vpn) VpnService::class.intent else ProxyService::class.intent).apply {
+            action = ACTION_WARM_FOREGROUND
+        }
+        runCatching {
+            ContextCompat.startForegroundService(GlobalState.application, intent)
+        }.onFailure { error ->
+            GlobalState.log("Unable to warm-start foreground service: $error")
+        }
+    }
+
     suspend fun start(options: VpnOptions): Boolean = lock.withLock {
         ServiceConfig.updateVpnOptions(options)
         val nextIntent = if (options.enable) {
@@ -82,6 +95,7 @@ object ServiceController {
             if (binding != null) {
                 tearDownServices()
             }
+            warmStartForeground(options.enable)
             lateinit var nextBinding: ManagedServiceBinding
             nextBinding = ManagedServiceBinding(nextIntent) { message ->
                 handleServiceDisconnected(nextBinding, message)

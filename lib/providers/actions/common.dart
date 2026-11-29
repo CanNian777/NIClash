@@ -200,12 +200,13 @@ class CommonAction extends _$CommonAction {
     }
     final channel = ref.read(appSettingProvider).updateChannel;
     final release = await globalState.loadingRun(
-      () => request.newestRelease(channel),
+      () => request.newestRelease(channel, targetOs: currentUpdateOs),
       title: currentAppLocalizations.updateDownloadTest,
       tag: LoadingTag.checkUpdate,
     );
     if (release == null) return;
-    final tag = release['tag_name'] as String;
+    final tag = release['tag_name'] as String? ?? '';
+    if (tag.isEmpty) return;
     await _downloadUpdate(tag, updateAssetName(tag, asset));
   }
 
@@ -243,6 +244,9 @@ class CommonAction extends _$CommonAction {
         null => path,
       };
       if (cancelToken.cancelError case final cancelled?) throw cancelled;
+      if (system.isAndroid) {
+        await _writeVerifiedUpdateMarker(directory, tag: tag, path: ready);
+      }
       download.value = UpdateReady(tag, ready);
       dialogs.showBanner(
         currentAppLocalizations.updateReadyTip,
@@ -289,9 +293,26 @@ class CommonAction extends _$CommonAction {
     final download = ref.read(updateDownloadStateProvider);
     if (download is! UpdateReady) return;
     if (system.isAndroid) {
-      ref.read(updateDownloadStateProvider.notifier).value = null;
+      if (!File(download.path).existsSync()) {
+        ref.read(updateDownloadStateProvider.notifier).value = null;
+        await clearUpdateDownloads();
+        await _showUpdateFailure(
+          download.tag,
+          currentAppLocalizations.updateInstallFailed,
+        );
+        return;
+      }
       final status = await app?.installPackage(download.path);
-      await clearUpdateDownloads();
+      if (status != null && packageInstallSucceeded(status)) {
+        ref.read(updateDownloadStateProvider.notifier).value = null;
+        await clearUpdateDownloads();
+        return;
+      }
+      if (status != null && packageInstallPermissionRequired(status)) {
+        // Keep the verified APK and UpdateReady state so the user can tap
+        // Install immediately after granting "Install unknown apps".
+        return;
+      }
       if (status != null && packageInstallFailed(status)) {
         await _showUpdateFailure(
           download.tag,
@@ -342,10 +363,19 @@ class CommonAction extends _$CommonAction {
 
   /// Clears what an earlier update left behind and reports a macOS install
   /// that could not finish after the app quit.
+  /// On Android, preserves a verified newer APK across process restarts (for
+  /// example after Android restarts the app when granting "Install unknown apps").
   Future<void> settleUpdateDownloads() async {
     final failure = system.isMacOS
         ? await takeMacosInstallFailure(await macosInstallFailurePath)
         : null;
+    if (system.isAndroid) {
+      final restored = await _restorePendingAndroidUpdate();
+      if (restored != null) {
+        ref.read(updateDownloadStateProvider.notifier).value = restored;
+        return;
+      }
+    }
     await clearUpdateDownloads();
     if (failure == null) return;
     commonPrint.log(
@@ -356,6 +386,43 @@ class CommonAction extends _$CommonAction {
       failure.tag,
       currentAppLocalizations.updateInstallFailed,
     );
+  }
+
+  static const _verifiedMarkerFile = 'verified-update.json';
+
+  Future<void> _writeVerifiedUpdateMarker(
+    String directory, {
+    required String tag,
+    required String path,
+  }) async {
+    try {
+      await File(
+        join(directory, _verifiedMarkerFile),
+      ).writeAsString(jsonEncode({'tag': tag, 'path': path}));
+    } catch (_) {}
+  }
+
+  Future<UpdateReady?> _restorePendingAndroidUpdate() async {
+    try {
+      final directory = await appPath.updateDirPath;
+      final marker = File(join(directory, _verifiedMarkerFile));
+      if (!marker.existsSync()) return null;
+      final raw = jsonDecode(await marker.readAsString());
+      if (raw is! Map) return null;
+      final tag = raw['tag'];
+      final path = raw['path'];
+      if (tag is! String || path is! String || !File(path).existsSync()) {
+        return null;
+      }
+      final remote = ReleaseVersion.tryParse(tag);
+      final installed = installedReleaseVersion(globalState.packageInfo.version);
+      if (remote == null || !(remote > installed)) {
+        return null;
+      }
+      return UpdateReady(tag, path);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _showUpdateFailure(String tag, String message) async {

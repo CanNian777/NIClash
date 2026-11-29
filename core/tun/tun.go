@@ -84,7 +84,7 @@ func Start(fd int, stack, address, dns, rawOptions string) *sing_tun.Listener {
 
 	options := LC.Tun{
 		Enable:               true,
-		Device:               "FlClash",
+		Device:               "NIClash",
 		Stack:                tunStack,
 		DNSHijack:            dnsHijack,
 		AutoRoute:            false,

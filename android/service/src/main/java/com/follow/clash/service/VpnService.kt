@@ -7,10 +7,12 @@ import android.net.ProxyInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import androidx.core.content.getSystemService
 import com.follow.clash.common.AccessControlMode
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.R as CommonR
+import com.follow.clash.common.stopForegroundCompat
 import com.follow.clash.core.Core
 import com.follow.clash.service.models.CIDR
 import com.follow.clash.service.models.VpnOptions
@@ -20,6 +22,7 @@ import com.follow.clash.service.models.toCIDR
 import com.follow.clash.service.models.tunMtu
 import com.follow.clash.service.models.tunOptions
 import com.follow.clash.service.modules.ServiceModules
+import com.follow.clash.service.modules.startForegroundPlaceholder
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
 import android.net.VpnService as SystemVpnService
@@ -61,32 +64,30 @@ class VpnService : SystemVpnService(), ManagedService {
             .getPackagesForUid(uid)
             ?.firstOrNull()
             ?.takeIf { it.isNotEmpty() }
-            .orEmpty()
+            ?: return ""
         return uidPackageNameMap.putIfAbsent(uid, packageName) ?: packageName
     }
 
-    private val VpnOptions.tunAddress
-        get(): String = buildString {
-            append(IPV4_ADDRESS)
-            if (ipv6) {
-                append(",")
-                append(IPV6_ADDRESS)
-            }
+    private fun tunAddress(ipv6Enabled: Boolean): String = buildString {
+        append(IPV4_ADDRESS)
+        if (ipv6Enabled) {
+            append(",")
+            append(IPV6_ADDRESS)
         }
+    }
 
-    private val VpnOptions.tunDns
-        get(): String {
-            if (dnsHijacking) {
-                return NET_ANY
-            }
-            return buildString {
-                append(DNS)
-                if (ipv6) {
-                    append(",")
-                    append(DNS6)
-                }
+    private fun VpnOptions.tunDns(ipv6Enabled: Boolean): String {
+        if (dnsHijacking) {
+            return NET_ANY
+        }
+        return buildString {
+            append(DNS)
+            if (ipv6Enabled) {
+                append(",")
+                append(DNS6)
             }
         }
+    }
 
     override fun onLowMemory() {
         lowCoreMemory()
@@ -111,9 +112,12 @@ class VpnService : SystemVpnService(), ManagedService {
         }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Android starts always-on VPN through this callback instead of FlClash's bound-service
-        // path. Notify the app layer so it can restore Core and fully initialize the VPN service.
-        notifyVpnStartRequested()
+        startForegroundPlaceholder()
+        if (intent?.action != ACTION_WARM_FOREGROUND) {
+            // Android starts always-on VPN through this callback instead of the bound-service
+            // path. Notify the app layer so it can restore Core and fully initialize the VPN service.
+            notifyVpnStartRequested()
+        }
         return super.onStartCommand(intent, flags, startId)
     }
 
@@ -123,9 +127,11 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private fun handleStart(options: VpnOptions) {
-        val fd = with(Builder()) {
-            addAddressAndRoutes(options)
-            addDnsServers(options)
+        val tunOptionsJson = options.tunOptions
+        var ipv6Enabled = false
+        val pfd = with(Builder()) {
+            ipv6Enabled = addAddressAndRoutes(options)
+            addDnsServers(ipv6Enabled)
             setMtu(options.tunMtu)
             configureAccessControl(options)
             setSession(getString(CommonR.string.app_name))
@@ -146,12 +152,17 @@ class VpnService : SystemVpnService(), ManagedService {
                     ),
                 )
             }
-            establish()?.detachFd()
+            establish()
                 ?: error("VPN establishment was rejected by the system")
         }
+        val address = tunAddress(ipv6Enabled)
+        val dns = options.tunDns(ipv6Enabled)
         synchronized(tunLock) {
+            val fd = pfd.detachFd()
             tunRunning = true
+            var coreReached = false
             try {
+                coreReached = true
                 // A Core that fails to take the descriptor leaves the system
                 // routes pointing at an interface nothing reads, and it no
                 // longer keeps its own sockets out of them: every connection
@@ -164,19 +175,22 @@ class VpnService : SystemVpnService(), ManagedService {
                         resolveUid = this::resolveUid,
                         resolvePackage = this::resolvePackage,
                         stack = options.stack,
-                        address = options.tunAddress,
-                        dns = options.tunDns,
-                        options = options.tunOptions,
+                        address = address,
+                        dns = dns,
+                        options = tunOptionsJson,
                     ),
                 ) { "Core rejected the tun file descriptor" }
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
+                if (!coreReached) {
+                    runCatching { ParcelFileDescriptor.adoptFd(fd).close() }
+                }
                 stopTunLocked()
                 throw error
             }
         }
     }
 
-    private fun Builder.addAddressAndRoutes(options: VpnOptions) {
+    private fun Builder.addAddressAndRoutes(options: VpnOptions): Boolean {
         val ipv4Address = IPV4_ADDRESS.toCIDR()
         addAddress(ipv4Address.address, ipv4Address.prefixLength)
         addRoutes(
@@ -185,19 +199,25 @@ class VpnService : SystemVpnService(), ManagedService {
             routeAll = options.routeAddress.isEmpty(),
         )
 
-        if (options.ipv6) {
-            try {
-                val ipv6Address = IPV6_ADDRESS.toCIDR()
-                addAddress(ipv6Address.address, ipv6Address.prefixLength)
-            } catch (_: Exception) {
-                GlobalState.log("IPv6 VPN address is not supported")
-            }
+        if (!options.ipv6) {
+            return false
+        }
+        val ipv6Added = try {
+            val ipv6Address = IPV6_ADDRESS.toCIDR()
+            addAddress(ipv6Address.address, ipv6Address.prefixLength)
+            true
+        } catch (_: Exception) {
+            GlobalState.log("IPv6 VPN address is not supported")
+            false
+        }
+        if (ipv6Added) {
             addRoutes(
                 routes = options::getIpv6RouteAddress,
                 fallbackAddress = NET_ANY6,
                 routeAll = options.routeAddress.isEmpty(),
             )
         }
+        return ipv6Added
     }
 
     // Flutter lists every family it routes, so a family missing from a
@@ -221,9 +241,9 @@ class VpnService : SystemVpnService(), ManagedService {
         }
     }
 
-    private fun Builder.addDnsServers(options: VpnOptions) {
+    private fun Builder.addDnsServers(ipv6Enabled: Boolean) {
         addDnsServer(DNS)
-        if (options.ipv6) {
+        if (ipv6Enabled) {
             addDnsServer(DNS6)
         }
     }
@@ -231,6 +251,7 @@ class VpnService : SystemVpnService(), ManagedService {
     private fun Builder.configureAccessControl(options: VpnOptions) {
         val accessControl = options.accessControlProps
         if (!accessControl.enable) return
+        @Suppress("REDUNDANT_ELSE_IN_WHEN")
         when (accessControl.mode) {
             AccessControlMode.ACCEPT_SELECTED -> {
                 (accessControl.acceptList + packageName).forEach { name ->
@@ -242,6 +263,10 @@ class VpnService : SystemVpnService(), ManagedService {
                 (accessControl.rejectList - packageName).forEach { name ->
                     addApplication(name, ::addDisallowedApplication)
                 }
+            }
+
+            else -> {
+                GlobalState.log("Unknown access control mode; skipping per-app filter")
             }
         }
     }
@@ -276,7 +301,9 @@ class VpnService : SystemVpnService(), ManagedService {
     private fun cleanup() {
         try {
             modules.stop()
+            runCatching { stopForegroundCompat() }
         } finally {
+            uidPackageNameMap.clear()
             stopTun()
         }
     }

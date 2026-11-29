@@ -486,6 +486,31 @@ void main() {
         );
       },
     );
+
+    test(
+      'stable feed fallback skips a shared tag whose SHA256SUMS lacks the current OS',
+      () async {
+        final sumsWinOnly =
+            '${'a' * 64}  $releaseFilePrefix-1.0.14-windows-amd64-setup.exe\n';
+        final sumsAndroid =
+            '${'b' * 64}  $releaseFilePrefix-1.0.13-android-arm64.apk\n';
+        final request = requestAnswering({
+          api: () => json({'message': 'rate limited'}, 403),
+          feed: () => ResponseBody.fromString(
+            feedOf(['v1.0.14', 'v1.0.13']),
+            200,
+          ),
+          published('v1.0.14'): () => ResponseBody.fromString(sumsWinOnly, 200),
+          published('v1.0.13'): () => ResponseBody.fromString(sumsAndroid, 200),
+        });
+
+        final release = await request.newestRelease(
+          UpdateChannel.stable,
+          targetOs: ReleaseOs.android,
+        );
+        expect(release['tag_name'], 'v1.0.13');
+      },
+    );
   });
 
   test('releaseTagsOfFeed reads every entry and decodes the tag', () {

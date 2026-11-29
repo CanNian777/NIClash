@@ -53,9 +53,15 @@ else
     *) context=u:object_r:system_file:s0 ;;
   esac
 
-  staging=/data/local/tmp/flclash-cacerts
-  rm -rf "$staging"
-  mkdir -m 700 "$staging"
+  staging=
+  for base in /dev /data/adb /data/local/tmp; do
+    if [ -d "$base" ]; then
+      staging=$(mktemp -d "$base/.niclash_cacerts.XXXXXX" 2>/dev/null) && break
+    fi
+  done
+  [ -n "$staging" ] || exit 1
+  chmod 700 "$staging"
+  trap 'rm -rf "$staging"' EXIT
   cp "$source"/* "$staging"/
   for old in $stale; do
     while file=$(held "$staging" "$old"); do

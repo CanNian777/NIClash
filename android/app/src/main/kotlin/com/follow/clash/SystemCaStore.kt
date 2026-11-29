@@ -7,6 +7,7 @@ import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -14,10 +15,12 @@ import java.util.zip.ZipOutputStream
 // copy at once for the running apps: assets/mitm_ca.
 object SystemCaStore {
     private const val ASSETS = "mitm_ca"
-    private const val GRANTED = "FLCLASH_ROOT_GRANTED"
+    private const val GRANTED = "NICLASH_ROOT_GRANTED"
     private const val UNMANAGED = 3
     private const val PREFERENCES = "root"
     private const val ROOT_GRANTED = "granted"
+    private const val ROOT_TIMEOUT_SECONDS = 60L
+    private val rootLock = Any()
 
     private val moduleEntries = mapOf(
         "module.prop" to "module.prop",
@@ -99,7 +102,7 @@ object SystemCaStore {
         context: Context,
         der: ByteArray,
         block: (work: File, cert: File) -> T,
-    ): T {
+    ): T = synchronized(rootLock) {
         val work = File(context.cacheDir, ASSETS)
         work.deleteRecursively()
         work.mkdirs()
@@ -110,7 +113,7 @@ object SystemCaStore {
                 }
             }
             val cert = File(work, "${subjectHash(parse(der))}.0").apply { writeBytes(der) }
-            return block(work, cert)
+            block(work, cert)
         } finally {
             work.deleteRecursively()
         }
@@ -119,12 +122,35 @@ object SystemCaStore {
     private fun runAsRoot(context: Context, work: File, vararg arguments: String): Int? {
         val process = ProcessBuilder("su").redirectErrorStream(true).start()
         val command = listOf("exec", "/system/bin/sh", File(work, "root.sh").path) + arguments
-        process.outputStream.bufferedWriter().use { writer ->
-            writer.write("echo $GRANTED\n")
-            writer.write(command.joinToString(" ") { "'$it'" } + "\n")
+        val outputBuilder = StringBuilder()
+        val readerThread = Thread {
+            runCatching {
+                process.inputStream.bufferedReader().use { reader ->
+                    outputBuilder.append(reader.readText())
+                }
+            }
+        }.apply {
+            isDaemon = true
+            start()
         }
-        val output = process.inputStream.bufferedReader().readText()
-        val code = process.waitFor()
+        try {
+            process.outputStream.bufferedWriter().use { writer ->
+                writer.write("echo $GRANTED\n")
+                writer.write(command.joinToString(" ") { "'$it'" } + "\n")
+            }
+        } catch (_: IOException) {
+            // su may close stdin immediately when root is denied.
+        }
+        val finished = process.waitFor(ROOT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        if (!finished) {
+            process.destroyForcibly()
+            readerThread.join(1_000)
+            preferences(context).edit().putBoolean(ROOT_GRANTED, false).apply()
+            return null
+        }
+        readerThread.join(2_000)
+        val output = outputBuilder.toString()
+        val code = process.exitValue()
         val granted = output.contains(GRANTED)
         preferences(context).edit().putBoolean(ROOT_GRANTED, granted).apply()
         return when {

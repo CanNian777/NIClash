@@ -132,6 +132,9 @@ class BackupAction extends _$BackupAction {
     final accessControlProps = config.vpnProps.accessControlProps.hasPackages
         ? config.vpnProps.accessControlProps
         : ref.read(vpnSettingProvider).accessControlProps;
+    final restoredPatchConfig = system.isAndroid && config.patchClashConfig.tun.enable
+        ? config.patchClashConfig.copyWith.tun(enable: false)
+        : config.patchClashConfig;
     writeConfig(
       ref,
       config.copyWith(
@@ -139,6 +142,7 @@ class BackupAction extends _$BackupAction {
         vpnProps: config.vpnProps.copyWith(
           accessControlProps: accessControlProps,
         ),
+        patchClashConfig: restoredPatchConfig,
       ),
     );
     if (unusableMixedPort(configMap?['patchClashConfig']) case final value?) {

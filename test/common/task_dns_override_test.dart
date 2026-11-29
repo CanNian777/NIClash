@@ -31,6 +31,7 @@ Future<YamlMap> _dnsOf({
   required Map<String, dynamic> rawConfig,
   Dns dns = _dns,
   Set<DnsOverrideKey> keys = _keys,
+  bool bypassPrivateRoute = false,
 }) async {
   final result = await makeRealProfileTask(
     MakeRealProfileState(
@@ -40,10 +41,11 @@ Future<YamlMap> _dnsOf({
       realPatchConfig: const PatchClashConfig(),
       overrides: ProfileOverrides(dns: dns, dnsOverrideKeys: keys),
       appendSystemDns: false,
+      bypassPrivateRoute: bypassPrivateRoute,
       proxyGroups: const [],
       rules: const [],
       addedRules: const [],
-      defaultUA: 'FlClash-Test',
+      defaultUA: 'NIClash-Test',
     ),
   );
   final config = loadYaml(result.yaml) as YamlMap;
@@ -85,7 +87,28 @@ void main() {
         'nameserver': ['1.1.1.1'],
         'ipv6': true,
         'fallback-filter': {'geoip': true},
+        'fake-ip-range6': defaultFakeIpRange6,
       });
+    },
+  );
+
+  test(
+    'remaps ULA fake-ip-range6 under bypassPrivateRoute to avoid VPN bypass',
+    () async {
+      final dns = await _dnsOf(
+        rawConfig: {
+          'dns': {
+            'enable': true,
+            'ipv6': true,
+            'enhanced-mode': 'fake-ip',
+            'fake-ip-range6': 'fc00::/18',
+          },
+        },
+        keys: const {},
+        bypassPrivateRoute: true,
+      );
+
+      expect(dns['fake-ip-range6'], defaultFakeIpRange6);
     },
   );
 

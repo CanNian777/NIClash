@@ -2,6 +2,7 @@ package com.follow.clash
 
 import android.app.Activity
 import android.content.Intent
+import android.net.VpnService
 import android.os.Bundle
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.follow.clash.common.GlobalState
@@ -26,6 +27,11 @@ class QuickActionActivity : Activity() {
     private fun handle(intent: Intent) {
         val action = QuickAction.entries.firstOrNull { it.action == intent.action } ?: return
         ShortcutManagerCompat.reportShortcutUsed(this, action.shortcutId)
+        val starting = action == QuickAction.START ||
+            (action == QuickAction.TOGGLE && !ServiceState.isRunRequested)
+        if (starting) {
+            warmForegroundForColdStart()
+        }
         GlobalState.launch {
             when (action) {
                 QuickAction.START -> ServiceState.handleStartAction()
@@ -33,5 +39,13 @@ class QuickActionActivity : Activity() {
                 QuickAction.TOGGLE -> ServiceState.handleToggleAction()
             }
         }
+    }
+
+    private fun warmForegroundForColdStart() {
+        val state = application.sharedState
+        val options = state.vpnOptions ?: return
+        if (state.setupParams == null) return
+        if (options.enable && VpnService.prepare(this) != null) return
+        ServiceController.warmStartForeground(options.enable)
     }
 }

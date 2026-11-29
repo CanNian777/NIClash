@@ -5,6 +5,7 @@ import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -381,7 +382,10 @@ class _NumberItem extends ConsumerWidget {
 
 // Android's VPN service starts from these rows; the desktop TUN takes the
 // same keys as overrides, so a profile's own values apply unless picked.
-List<Widget> tunItems({required bool isMipsStack}) {
+List<Widget> tunItems({
+  required bool isMipsStack,
+  List<String> availableCongestionControllers = congestionControllers,
+}) {
   return [
     _NumberItem(
       title: (l) => 'MTU',
@@ -390,10 +394,10 @@ List<Widget> tunItems({required bool isMipsStack}) {
       select: (state) => state.tun.mtu,
       update: (state, value) => state.copyWith.tun(mtu: value),
     ),
-    if (isMipsStack)
+    if (isMipsStack && availableCongestionControllers.isNotEmpty)
       ConfigOptionsItem<String>(
         title: (l) => l.congestionController,
-        options: congestionControllers,
+        options: availableCongestionControllers,
         textBuilder: (value) => value,
         selector: patchClashConfigProvider.select(
           (state) => state.tun.congestionController,
@@ -457,9 +461,17 @@ class TunSection extends ConsumerWidget {
           (state) => state.tun.stack == TunStack.mips,
         ),
       );
+      final supportsCongestion = ref.watch(tunCongestionAvailable);
+      final availableControllers = [
+        for (final controller in congestionControllers)
+          if (supportsCongestion(controller)) controller,
+      ];
       return generateSection(
         title: appLocalizations.tun,
-        items: tunItems(isMipsStack: isMipsStack),
+        items: tunItems(
+          isMipsStack: isMipsStack,
+          availableCongestionControllers: availableControllers,
+        ),
       );
     }
     return OverrideSection(
@@ -535,22 +547,25 @@ class VpnSections extends ConsumerWidget {
     final authenticationEnable = ref.watch(
       networkSettingProvider.select((state) => state.authentication.enable),
     );
+    final sdkInt = ref.watch(versionProvider);
+    // VpnService.Builder.setHttpProxy requires Android 10 (API 29).
+    final supportsVpnHttpProxy = sdkInt == 0 || sdkInt >= 29;
     return Column(
       children: [
         generateSection(items: const [VPNItem()]),
         generateSection(
           title: 'VPN',
-          items: const [
-            VpnSystemProxyItem(),
-            BypassDomainItem(),
-            AllowBypassItem(),
-            Ipv6Item(),
-            DNSHijackingItem(),
+          items: [
+            if (supportsVpnHttpProxy) const VpnSystemProxyItem(),
+            if (supportsVpnHttpProxy) const BypassDomainItem(),
+            const AllowBypassItem(),
+            const Ipv6Item(),
+            const DNSHijackingItem(),
           ],
           footer: [
-            if (authenticationEnable)
+            if (supportsVpnHttpProxy && authenticationEnable)
               appLocalizations.authenticationSystemProxyDesc,
-            appLocalizations.bypassDomainDesc,
+            if (supportsVpnHttpProxy) appLocalizations.bypassDomainDesc,
           ].join('\n'),
         ),
       ],

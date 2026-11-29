@@ -108,8 +108,8 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
     override fun onCancel(arguments: Any?) {
         events ?: return
         events = null
-        context.unregisterReceiver(allowlistReceiver)
-        context.contentResolver.unregisterContentObserver(saverObserver)
+        runCatching { context.unregisterReceiver(allowlistReceiver) }
+        runCatching { context.contentResolver.unregisterContentObserver(saverObserver) }
     }
 
     private fun publish() {
@@ -134,7 +134,7 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
             return
         }
         pendingRequest.replace(callback, supersededValue = Unit)
-        val pages = if (isXiaomi) saverPages() else optimizationPages()
+        val pages = if (hasXiaomiPowerKeeper()) saverPages() else optimizationPages()
         if (pages.none { launch(activity, it) }) {
             resolve()
         }
@@ -177,25 +177,36 @@ class BatteryPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAw
         false
     }
 
-    // On Xiaomi the battery saver is what counts: "No restrictions" also allowlists the
-    // app, the allowlist alone does not stop PowerKeeper freezing it, and PowerKeeper
-    // drops a running VPN from the allowlist while the list follows the user's policy.
+    // On Xiaomi MIUI/HyperOS with PowerKeeper active, the battery saver list is
+    // what counts; on AOSP/LineageOS ROMs or secondary users where PowerKeeper
+    // or MILLET_NO_RESTRICT_APP is absent, fall back to standard PowerManager.
+    private fun hasXiaomiPowerKeeper(): Boolean {
+        if (!isXiaomi) return false
+        return runCatching {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(POWERKEEPER_PACKAGE, 0)
+        }.isSuccess
+    }
+
     private fun isIgnoringOptimizations(): Boolean {
-        if (isXiaomi) {
-            return context.packageName in noRestrictionApps()
+        if (hasXiaomiPowerKeeper()) {
+            val milletPackages = readMilletNoRestrictPackages()
+            if (milletPackages != null) {
+                return context.packageName in milletPackages
+            }
         }
         return context.getSystemService(PowerManager::class.java)
             ?.isIgnoringBatteryOptimizations(context.packageName) ?: false
     }
 
     // PowerKeeper's comma-separated "No restrictions" packages, kept for user 0 only.
-    private fun noRestrictionApps(): List<String> {
+    private fun readMilletNoRestrictPackages(): List<String>? {
         val packages = try {
             Settings.System.getString(context.contentResolver, MILLET_NO_RESTRICT_APP)
         } catch (_: SecurityException) {
             null
-        }
-        return packages?.split(',')?.map { it.trim() }.orEmpty()
+        } ?: return null
+        return packages.split(',').map { it.trim() }
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {

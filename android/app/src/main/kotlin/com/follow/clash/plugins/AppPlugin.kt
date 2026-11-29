@@ -18,6 +18,7 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -247,7 +248,10 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             }
 
             "requestLocalNetworkPermission" -> {
-                requestLocalNetworkPermission { granted -> result.success(granted) }
+                requestLocalNetworkPermission(
+                    callback = { granted -> result.success(granted) },
+                    force = true,
+                )
             }
 
             "getPackageIcon" -> {
@@ -371,15 +375,33 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         )?.use { cursor ->
             if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
         }
+        val created = existing == null
         val uri = existing ?: resolver.insert(
             collection,
             ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, "application/x-x509-ca-cert")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
             },
         ) ?: throw IOException("Unable to create $fileName in Downloads")
-        resolver.openOutputStream(uri, "wt")?.use { it.write(data) }
-            ?: throw IOException("Unable to write $fileName in Downloads")
+        try {
+            resolver.openOutputStream(uri, "wt")?.use { it.write(data) }
+                ?: throw IOException("Unable to write $fileName in Downloads")
+            if (created) {
+                resolver.update(
+                    uri,
+                    ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                    null,
+                    null,
+                )
+            }
+        } catch (error: Throwable) {
+            if (created) {
+                runCatching { resolver.delete(uri, null, null) }
+            }
+            throw error
+        }
     }
 
     // The list of user certificates is a Settings screen without a public
@@ -425,6 +447,18 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             GlobalState.application.getSystemService(DownloadManager::class.java),
         )
 
+    private fun isExternalDownloadDestination(destination: File): Boolean {
+        val canonicalPath = runCatching { destination.canonicalPath }.getOrNull() ?: return false
+        val allowedRoots = buildList {
+            GlobalState.application.getExternalFilesDir(null)?.let { add(it) }
+            GlobalState.application.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.let { add(it) }
+            runCatching { Environment.getExternalStorageDirectory() }.getOrNull()?.let { add(it) }
+        }.mapNotNull { root -> runCatching { root.canonicalPath }.getOrNull() }
+        return allowedRoots.any { root ->
+            canonicalPath == root || canonicalPath.startsWith("$root${File.separator}")
+        }
+    }
+
     // The system download service keeps going while this app is in the
     // background, where its own network access may be cut off.
     private fun enqueueDownload(
@@ -433,6 +467,12 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         title: String?,
         userAgent: String?,
     ): Long {
+        if (!isExternalDownloadDestination(destination)) {
+            throw IllegalArgumentException(
+                "DownloadManager requires an external storage destination: ${destination.path}",
+            )
+        }
+        destination.parentFile?.mkdirs()
         destination.delete()
         val request = DownloadManager.Request(url.toUri())
             .setDestinationUri(Uri.fromFile(destination))
@@ -473,6 +513,22 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     }
 
     private fun installPackage(apk: File, callback: (Int) -> Unit) {
+        val application = GlobalState.application
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !application.packageManager.canRequestPackageInstalls()
+        ) {
+            onMainThread {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    "package:${application.packageName}".toUri(),
+                )
+                val opened = startSettings(intent)
+                callback(
+                    if (opened) STATUS_PERMISSION_REQUIRED else PackageInstaller.STATUS_FAILURE,
+                )
+            }
+            return
+        }
         installPackageCallback.replace(
             callback,
             supersededValue = PackageInstaller.STATUS_FAILURE_ABORTED,
@@ -512,7 +568,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private fun installStatusIntent(sessionId: Int): PendingIntent {
         val application = GlobalState.application
-        val intent = Intent(INSTALL_STATUS_ACTION).setPackage(application.packageName)
+        val intent = Intent(installStatusAction).setPackage(application.packageName)
         // The installer writes the status into the intent's extras.
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             PendingIntent.FLAG_MUTABLE
@@ -537,13 +593,18 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE)
             return@onMainThread
         }
-        val activity = activity
-        if (activity != null) {
-            activity.startActivity(confirmation)
-        } else {
-            GlobalState.application.startActivity(
-                confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+        try {
+            val activity = activity
+            if (activity != null) {
+                activity.startActivity(confirmation)
+            } else {
+                GlobalState.application.startActivity(
+                    confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        } catch (error: Exception) {
+            GlobalState.log("Unable to launch package installer confirmation: $error")
+            installPackageCallback.resolve(PackageInstaller.STATUS_FAILURE)
         }
     }
 
@@ -653,13 +714,16 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         requestNotificationCallback.resolve(shouldStart)
     }
 
-    fun requestLocalNetworkPermission(callback: (Boolean) -> Unit) = onMainThread {
+    fun requestLocalNetworkPermission(
+        callback: (Boolean) -> Unit,
+        force: Boolean = false,
+    ) = onMainThread {
         requestLocalNetworkCallback.replace(callback, supersededValue = false)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || hasLocalNetworkPermission()) {
             invokeRequestLocalNetworkCallback(true)
             return@onMainThread
         }
-        if (skipLocalNetworkPermissionRequest) {
+        if (!force && skipLocalNetworkPermissionRequest) {
             invokeRequestLocalNetworkCallback(false)
             return@onMainThread
         }
@@ -726,8 +790,13 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             if (activity == null) {
                 invokeVpnPrepareCallback(false)
             } else {
-                @Suppress("DEPRECATION")
-                activity.startActivityForResult(intent, VPN_PERMISSION_REQUEST_CODE)
+                try {
+                    @Suppress("DEPRECATION")
+                    activity.startActivityForResult(intent, VPN_PERMISSION_REQUEST_CODE)
+                } catch (error: Exception) {
+                    GlobalState.log("Unable to launch VPN permission prompt: $error")
+                    invokeVpnPrepareCallback(false)
+                }
             }
             return@onMainThread
         }
@@ -760,7 +829,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
             }
         flutterPluginBinding.applicationContext.registerReceiverCompat(
             installStatusReceiver,
-            IntentFilter(INSTALL_STATUS_ACTION),
+            IntentFilter(installStatusAction),
         )
     }
 
@@ -778,9 +847,11 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         networkWatcher?.stop()
         networkWatcher = null
-        packageChangeContext?.unregisterReceiver(packageChangeReceiver)
+        packageChangeContext?.let { ctx ->
+            runCatching { ctx.unregisterReceiver(packageChangeReceiver) }
+        }
         packageChangeContext = null
-        binding.applicationContext.unregisterReceiver(installStatusReceiver)
+        runCatching { binding.applicationContext.unregisterReceiver(installStatusReceiver) }
         channel.setMethodCallHandler(null)
         scope.cancel()
         invokeVpnPrepareCallback(false)
@@ -886,12 +957,15 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         else -> false
     }
 
+    private val installStatusAction: String
+        get() = "${GlobalState.packageName}.action.INSTALL_STATUS"
+
     private companion object {
         val SHORTCUT_ORDER = listOf(QuickAction.START, QuickAction.STOP, QuickAction.TOGGLE)
         const val VPN_PERMISSION_REQUEST_CODE = 1001
         const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1002
         const val INSTALLED_APPS_PERMISSION_REQUEST_CODE = 1003
         const val LOCAL_NETWORK_PERMISSION_REQUEST_CODE = 1004
-        const val INSTALL_STATUS_ACTION = "${Components.PACKAGE_NAME}.action.INSTALL_STATUS"
+        const val STATUS_PERMISSION_REQUIRED = -100
     }
 }

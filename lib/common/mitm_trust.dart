@@ -14,9 +14,9 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:path/path.dart';
 
 /// The name of the leaf the Core signs for a trust store to verify.
-const mitmCheckHost = 'mitm-check.flclash.invalid';
+const mitmCheckHost = 'mitm-check.niclash.invalid';
 
-const mitmCertificateFileName = 'FlClash CA.crt';
+const mitmCertificateFileName = 'NIClash CA.crt';
 
 /// Named by the CA, so that a renewed one saved beside it is told apart.
 String mitmSavedFileName(MitmCertificate ca) => '${ca.subject}.crt';
@@ -369,7 +369,7 @@ class LinuxMitmTrustStore implements MitmTrustStore {
   final Future<String?> Function(String path) readFile;
   final Future<List<String>> Function(String path) listDirectory;
 
-  static const nickname = 'FlClash MITM CA';
+  static const nickname = 'NIClash MITM CA';
 
   /// Where Go's crypto/x509 looks, which covers what most programs read.
   static const bundles = [
@@ -387,7 +387,7 @@ class LinuxMitmTrustStore implements MitmTrustStore {
   /// Debian layout is tried last.
   static const installScript = r'''
 set -e
-name=flclash-mitm-ca.crt
+name=niclash-mitm-ca.crt
 if [ -d /etc/pki/ca-trust/source/anchors ] && command -v update-ca-trust >/dev/null; then
   install -m 0644 "$1" "/etc/pki/ca-trust/source/anchors/$name"
   update-ca-trust extract
@@ -409,7 +409,7 @@ fi
   /// Undoes [installScript], choosing the trust tool the same way.
   static const removeScript = r'''
 set -e
-name=flclash-mitm-ca.crt
+name=niclash-mitm-ca.crt
 if [ -d /etc/pki/ca-trust/source/anchors ] && command -v update-ca-trust >/dev/null; then
   rm -f "/etc/pki/ca-trust/source/anchors/$name"
   update-ca-trust extract

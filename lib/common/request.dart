@@ -169,7 +169,9 @@ class Request {
       )) {
         final parsed = ReleaseVersion.tryParse(tag);
         if (parsed == null || parsed.isPrerelease) continue;
-        if (await _hasChecksums(tag)) return {'tag_name': tag};
+        if (await _hasPlatformReleaseAssets(tag, targetOs)) {
+          return {'tag_name': tag};
+        }
       }
     } on DioException catch (error) {
       commonPrint.log(
@@ -178,7 +180,19 @@ class Request {
       );
     }
     final latest = await latestRelease();
-    return _releaseMatchesOs(latest, targetOs) ? latest : null;
+    if (!_releaseMatchesOs(latest, targetOs)) {
+      return null;
+    }
+    final assets = latest['assets'];
+    if (assets is! List || assets.isEmpty) {
+      final tag = latest['tag_name'];
+      if (tag is String &&
+          tag.isNotEmpty &&
+          !await _hasPlatformReleaseAssets(tag, targetOs)) {
+        return null;
+      }
+    }
+    return latest;
   }
 
   /// `releases/latest` never names a prerelease, so this reads the list. The
@@ -210,7 +224,9 @@ class Request {
       releaseTagsOfFeed(response.data ?? ''),
       targetOs: targetOs,
     )) {
-      if (await _hasChecksums(tag)) return {'tag_name': tag};
+      if (await _hasPlatformReleaseAssets(tag, targetOs)) {
+        return {'tag_name': tag};
+      }
     }
     throw FormatException('No ${appReleaseLine.name} release in the feed');
   }
@@ -291,6 +307,42 @@ class Request {
   }
 
   /// The feed lists bare tags too, such as one whose release is still building.
+  /// When [targetOs] is specified, also inspect SHA256SUMS so a shared `v*` tag
+  /// containing only another OS's artifacts is skipped under rate-limit fallback.
+  Future<bool> _hasPlatformReleaseAssets(
+    String tag,
+    ReleaseOs? targetOs,
+  ) async {
+    if (targetOs == null) {
+      return _hasChecksums(tag);
+    }
+    final tagOs = releaseTagOs(tag);
+    if (tagOs != null && tagOs != targetOs) {
+      return false;
+    }
+    try {
+      final response = await dio.getUri<String>(
+        releaseAssetUri(tag, updateChecksumsName(tag)),
+        options: Options(responseType: ResponseType.plain),
+      );
+      final body = response.data ?? '';
+      if (body.trim().isEmpty) {
+        return true;
+      }
+      final hasAnyPlatformAsset = ReleaseOs.values.any(
+        (candidateOs) => body.contains('-${candidateOs.name}-'),
+      );
+      if (!hasAnyPlatformAsset) {
+        return true;
+      }
+      return body.contains('-${targetOs.name}-');
+    } on DioException catch (error) {
+      if (error.response?.statusCode == HttpStatus.notFound) return false;
+      rethrow;
+    }
+  }
+
+  /// The feed lists bare tags too, such as one whose release is still building.
   Future<bool> _hasChecksums(String tag) async {
     try {
       await dio.headUri<void>(
@@ -361,21 +413,32 @@ class Request {
     final uri = releaseAssetUri(tag, name);
     await _releaseFile(name, () async {
       if (app case final android?) {
-        await android.downloadFile(
-          uri,
-          path,
-          title: name,
-          onReceiveProgress: onReceiveProgress ?? (_, _) {},
-          cancelToken: cancelToken ?? CancelToken(),
-        );
-      } else {
-        await releaseDio.downloadUri(
-          uri,
-          path,
-          onReceiveProgress: onReceiveProgress,
-          cancelToken: cancelToken,
-        );
+        try {
+          await android.downloadFile(
+            uri,
+            path,
+            title: name,
+            onReceiveProgress: onReceiveProgress ?? (_, _) {},
+            cancelToken: cancelToken ?? CancelToken(),
+          );
+          return;
+        } on SystemDownloadException catch (error) {
+          if (error.reason == HttpStatus.notFound) {
+            rethrow;
+          }
+          commonPrint.log(
+            'System DownloadManager failed (reason=${error.reason}), '
+            'falling back to proxied releaseDio download',
+            logLevel: LogLevel.warning,
+          );
+        }
       }
+      await releaseDio.downloadUri(
+        uri,
+        path,
+        onReceiveProgress: onReceiveProgress,
+        cancelToken: cancelToken,
+      );
     });
     if (await fileSha256(path) != expected) {
       throw ReleaseNotVerifiedException(name);
@@ -413,6 +476,8 @@ ReleaseOs? _currentReleaseOs() {
 
 @visibleForTesting
 ReleaseOs? Function() resolveUpdateOs = _currentReleaseOs;
+
+ReleaseOs? get currentUpdateOs => resolveUpdateOs();
 
 final _feedLink = RegExp(r'<link\b[^>]*\bhref="([^"]+)"');
 

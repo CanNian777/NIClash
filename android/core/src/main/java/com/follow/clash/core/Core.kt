@@ -5,7 +5,6 @@ import com.follow.clash.core.mobile.ResultHandler
 import com.follow.clash.core.mobile.TunHandler
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.URI
 
 object Core {
     /** Loads the Go library and runs its package init, which the first call otherwise pays for. */
@@ -22,10 +21,24 @@ object Core {
     fun resetNetwork() = Mobile.resetNetwork()
 
     private fun parseInetSocketAddress(address: String): InetSocketAddress {
-        val uri = URI("tcp://$address")
-        val host = requireNotNull(uri.host) { "Missing host in address: $address" }
-        require(uri.port >= 0) { "Missing port in address: $address" }
-        return InetSocketAddress(InetAddress.getByName(host), uri.port)
+        val lastColon = address.lastIndexOf(':')
+        require(lastColon > 0 && lastColon < address.length - 1) {
+            "Missing host or port in address: $address"
+        }
+        val port = address.substring(lastColon + 1).toIntOrNull()
+        require(port != null && port in 0..65535) {
+            "Invalid port in address: $address"
+        }
+        var host = address.substring(0, lastColon)
+        if (host.startsWith('[') && host.endsWith(']') && host.length > 2) {
+            host = host.substring(1, host.length - 1)
+        }
+        val zoneIndex = host.indexOf('%')
+        if (zoneIndex > 0) {
+            host = host.substring(0, zoneIndex)
+        }
+        require(host.isNotEmpty()) { "Missing host in address: $address" }
+        return InetSocketAddress(InetAddress.getByName(host), port)
     }
 
     fun startTun(

@@ -7,6 +7,8 @@ import com.follow.clash.common.GlobalState
 import com.follow.clash.common.sendBroadcast
 import com.follow.clash.core.Core
 
+const val ACTION_WARM_FOREGROUND = "com.follow.clash.service.action.WARM_FOREGROUND"
+
 interface ManagedService {
     fun start()
 

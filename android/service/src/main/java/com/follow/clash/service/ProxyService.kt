@@ -4,11 +4,18 @@ import android.app.Service
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
+import com.follow.clash.common.stopForegroundCompat
 import com.follow.clash.service.modules.ServiceModules
+import com.follow.clash.service.modules.startForegroundPlaceholder
 
 class ProxyService : Service(), ManagedService {
     private val modules = ServiceModules(this)
     private val binder = LocalBinder()
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundPlaceholder()
+        return START_NOT_STICKY
+    }
 
     override fun onDestroy() {
         try {
@@ -52,5 +59,8 @@ class ProxyService : Service(), ManagedService {
         }
     }
 
-    private fun cleanup() = modules.stop()
+    private fun cleanup() {
+        modules.stop()
+        runCatching { stopForegroundCompat() }
+    }
 }

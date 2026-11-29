@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.13 (2026-11-30) — Android 专属稳定性与安全更新
+
+- **修复「始终开启 VPN / 开机自启」失效与 Android 12–17 冷启动前台服务超时崩溃**：正确导出受 `BIND_VPN_SERVICE` 保护的 `VpnService` 并声明支持 Always-On VPN；在冷启动快捷设置磁贴、桌面快捷方式及系统拉起 VPN 时立即进入前台占位通知，同时将通知栏每秒网速刷新优化为 `NotificationManager.notify()` 并修复停止竞态
+- **全面修复 Android 应用内更新链路**：系统 `DownloadManager` 受限、绕过代理或外部存储不可用时自动降级走代理 `releaseDio` 下载；安装前先检查「安装未知应用」权限并在授权限/取消/进程重启后完整保留已校验 APK 无需重复下载；补齐开发者测试下载与 GitHub API 限流兜底时的按平台资产校验
+- **修复 VPN 配置同步竞态与隧道健壮性**：在原生层串行化 `syncState` / `start` / `stop` 且启动前显式同步最新状态；消除 TUN 文件描述符释放窗口、IPv6 半挂载、单条异常 IPv6 影响 IPv4 绕过路由、旧 JSON 反序列化空字段、带 `%zone` 链路本地 IPv6 UID 解析失败以及订阅 `fc00::/18` IPv6 Fake-IP 被私网绕过拦截的问题
+- **加固隐私与权限安全**：禁用系统云备份与 ADB 备份（`allowBackup="false"`），限制文件提供器不暴露内部数据库与私有证书目录；锁屏点击快捷磁贴前需先解锁；通知栏「停止」按钮改为内部广播，不再弹出透明界面打断全屏应用或输入法
+- **优化网络检测、分应用代理与多机型兼容性**：`NetworkObserver` 新增联网可用性（`NET_CAPABILITY_VALIDATED`）校验，修复断网 Wi-Fi / 认证门户下系统 DNS 失效；修复分应用代理扫描中国应用时将 >15 MB DEX 大型海外应用误判的问题并增加结果缓存；修复小米类原生 ROM / HyperOS 电池优化检测、蜂窝网络下读取 Wi-Fi SSID 3 秒卡顿、跨端备份恢复污染、Android 7–9 无效代理选项展示及无定位硬件设备兼容声明
+
 ## v1.0.12 / windows-v1.0.12 (2026-11-29)
 
 - Windows 与 Android 客户端「关于」页面新增联系反馈邮箱 `cannian984@gmail.com`（支持点击一键复制），内核开源链接同步为 `MetaCubeX/mihomo`

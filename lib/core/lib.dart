@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -161,6 +162,12 @@ class CoreLib extends CoreHandlerInterface {
   // that ends, so once it takes the command the Core's own answer is moot.
   @override
   Future<void> startListener() async {
+    try {
+      final sharedState = globalState.container.read(sharedStateProvider);
+      await _service!.syncState(sharedState.needSyncSharedState);
+    } catch (_) {
+      // Container may not be attached in headless unit tests; proceed with cached state.
+    }
     await _ignoreUnanswered(super.startListener);
     if (!await _service!.start()) {
       throw const CoreMethodException(

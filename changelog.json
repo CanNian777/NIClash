@@ -2,6 +2,39 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.13",
+      "tag": "v1.0.13",
+      "date": "2026-11-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "android-always-on-vpn-and-fgs",
+              "scope": "android",
+              "text": "Fix Always-On VPN support by exporting VpnService with SUPPORTS_ALWAYS_ON, prevent Android 12-17 cold-start foreground service timeouts from QS tiles and shortcuts, and avoid calling startForeground on every 1-second notification tick"
+            },
+            {
+              "id": "android-updater-fallback-and-apk-retention",
+              "scope": "updater",
+              "text": "Fall back to proxied releaseDio downloads when Android DownloadManager fails or cannot write to external storage, check unknown-sources install permission before installing, retain verified APKs across permission prompts or restarts, and verify per-OS assets in rate-limit fallbacks"
+            },
+            {
+              "id": "android-vpn-sync-and-tunnel-hardening",
+              "scope": "vpn",
+              "text": "Serialize Android state sync with service start/stop to eliminate config races, harden TUN fd/IPv6/CIDR/UID parsing, remap ULA fake-ip-range6 under private-route bypass, and sanitize cross-platform desktop backup fields on Android"
+            },
+            {
+              "id": "android-security-network-and-compat",
+              "scope": "security",
+              "text": "Disable Android auto-backup and restrict FilesProvider from exposing private keys or SQLite files, require unlock before toggling the QS tile on secure lock screens, route notification Stop via an internal broadcast, validate network connectivity in NetworkObserver, fix large-DEX misclassification in China app detection with caching, and improve Xiaomi/AOSP battery checks and cellular SSID lookups"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.12",
       "tag": "v1.0.12",
       "date": "2026-11-29",

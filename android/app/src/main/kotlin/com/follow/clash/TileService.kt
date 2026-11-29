@@ -30,7 +30,11 @@ class TileService : android.service.quicksettings.TileService() {
     // the panel open after a tap.
     override fun onClick() {
         super.onClick()
-        openQuickAction()
+        if (isLocked && isSecure) {
+            unlockAndRun(::openQuickAction)
+        } else {
+            openQuickAction()
+        }
     }
 
     override fun onStopListening() {

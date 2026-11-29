@@ -8,6 +8,7 @@ import android.os.Build
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
 import com.follow.clash.models.InstalledPackage
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
 
 internal class PackageResolver(
@@ -15,6 +16,7 @@ internal class PackageResolver(
     private val appPackageName: String,
 ) {
     private val cacheLock = Any()
+    private val chinaScanCache = ConcurrentHashMap<String, Pair<Long, Boolean>>()
 
     @Volatile
     private var cachedPackages: List<InstalledPackage>? = null
@@ -36,9 +38,24 @@ internal class PackageResolver(
         synchronized(cacheLock) { cachedPackages = null }
     }
 
-    fun getChinaPackageNames(): List<String> = installedPackages
-        .map { it.packageName }
-        .filter(::isChinaPackage)
+    fun getChinaPackageNames(): List<String> {
+        val packages = installedPackages
+        val currentNames = packages.mapTo(HashSet(packages.size)) { it.packageName }
+        chinaScanCache.keys.retainAll(currentNames)
+        return packages
+            .filter { pkg -> isChinaPackageCached(pkg.packageName, pkg.lastUpdateTime) }
+            .map { it.packageName }
+    }
+
+    private fun isChinaPackageCached(packageName: String, lastUpdateTime: Long): Boolean {
+        val cached = chinaScanCache[packageName]
+        if (cached != null && cached.first == lastUpdateTime) {
+            return cached.second
+        }
+        val detected = isChinaPackage(packageName)
+        chinaScanCache[packageName] = lastUpdateTime to detected
+        return detected
+    }
 
     private fun loadPackages(): List<InstalledPackage> {
         val flags = PackageManager.GET_PERMISSIONS
@@ -112,7 +129,7 @@ internal class PackageResolver(
                 entry.name.startsWith("classes") && entry.name.endsWith(".dex")
             }.any { entry ->
                 if (entry.size > MAX_DEX_SIZE_BYTES) {
-                    return@any true
+                    return@any false
                 }
                 val dexFile = archive.getInputStream(entry).buffered().use { input ->
                     DexBackedDexFile.fromInputStream(null, input)

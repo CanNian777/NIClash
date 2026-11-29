@@ -44,15 +44,23 @@ val BroadcastAction.action: String
     get() = "${GlobalState.application.packageName}.intent.action.${this.name}"
 
 fun BroadcastAction.sendBroadcast() {
-    val broadcastAction = action
-    val intent = Intent(broadcastAction).apply {
+    val intent = Intent(action).apply {
         component = Components.serviceBroadcastReceiver
+        setPackage(GlobalState.packageName)
     }
-    GlobalState.application.sendBroadcast(
-        intent,
-        GlobalState.receiveBroadcastPermission,
-    )
+    GlobalState.application.sendBroadcast(intent)
 }
+
+val BroadcastAction.broadcastPendingIntent: PendingIntent
+    get() = PendingIntent.getBroadcast(
+        GlobalState.application,
+        ordinal,
+        Intent(action).apply {
+            component = Components.serviceBroadcastReceiver
+            setPackage(GlobalState.packageName)
+        },
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
 val Intent.toPendingIntent: PendingIntent
     get() = PendingIntent.getActivity(
@@ -67,6 +75,7 @@ fun Context.ensureNotificationChannel() {
         return
     }
     val manager = getSystemService(NotificationManager::class.java) ?: return
+    runCatching { manager.deleteNotificationChannel(GlobalState.LEGACY_NOTIFICATION_CHANNEL) }
     if (manager.getNotificationChannel(GlobalState.NOTIFICATION_CHANNEL) != null) {
         return
     }
@@ -88,6 +97,15 @@ fun Service.startForeground(notification: Notification) {
         )
     } else {
         startForeground(GlobalState.NOTIFICATION_ID, notification)
+    }
+}
+
+@Suppress("DEPRECATION")
+fun Service.stopForegroundCompat() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        stopForeground(Service.STOP_FOREGROUND_REMOVE)
+    } else {
+        stopForeground(true)
     }
 }
 
