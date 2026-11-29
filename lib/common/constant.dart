@@ -15,7 +15,7 @@ const appHelperService = 'NIClashHelperService';
 const coreManifestName = 'manifest.json';
 const browserUa =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const packageName = 'com.follow.clash';
+const packageName = 'io.niclash.proxy';
 final unixSocketPath = '/tmp/NIClashSocket_${Random().nextInt(10000)}.sock';
 final windowsPipeName = '\\\\.\\pipe\\NIClashCore_${_randomPipeId()}';
 const helperPort = 47890;

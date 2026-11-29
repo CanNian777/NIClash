@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.14 (2026-11-30) — Android 原生架构与通信通道优化
+
+- 统一 Android 原生应用组件、核心绑定、ProGuard 规则与 Flutter 平台通信通道命名空间，提升原生组件一致性与运行稳定性
+
 ## v1.0.13 (2026-11-30) — Android 专属稳定性与安全更新
 
 - **修复「始终开启 VPN / 开机自启」失效与 Android 12–17 冷启动前台服务超时崩溃**：正确导出受 `BIND_VPN_SERVICE` 保护的 `VpnService` 并声明支持 Always-On VPN；在冷启动快捷设置磁贴、桌面快捷方式及系统拉起 VPN 时立即进入前台占位通知，同时将通知栏每秒网速刷新优化为 `NotificationManager.notify()` 并修复停止竞态

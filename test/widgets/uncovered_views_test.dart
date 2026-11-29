@@ -138,7 +138,7 @@ void main() {
     // populates.
     globalState.packageInfo = PackageInfo(
       appName: 'FlClash',
-      packageName: 'com.follow.clash',
+      packageName: 'io.niclash.proxy',
       version: '0.0.0',
       buildNumber: '1',
     );

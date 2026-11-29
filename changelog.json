@@ -2,6 +2,24 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.14",
+      "tag": "v1.0.14",
+      "date": "2026-11-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "android-native-architecture-and-channels",
+              "scope": "android",
+              "text": "Unify Android native module structure, core JNI bindings, ProGuard keep rules, and Flutter platform channels for improved runtime consistency"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.13",
       "tag": "v1.0.13",
       "date": "2026-11-30",

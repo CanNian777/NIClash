@@ -1,4 +1,4 @@
-package com.follow.clash.service
+package io.niclash.proxy.service
 
 import android.net.TrafficStats
 import org.junit.Assert.assertEquals

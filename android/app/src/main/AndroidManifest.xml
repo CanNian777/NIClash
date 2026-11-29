@@ -43,7 +43,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
-        android:name=".FlClashApplication"
+        android:name=".NIClashApplication"
         android:allowBackup="false"
         android:banner="@mipmap/ic_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"

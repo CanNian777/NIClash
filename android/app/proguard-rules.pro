@@ -1,4 +1,4 @@
 
--keep class com.follow.clash.models.** { *; }
+-keep class io.niclash.proxy.models.** { *; }
 
--keep class com.follow.clash.service.models.** { *; }
+-keep class io.niclash.proxy.service.models.** { *; }

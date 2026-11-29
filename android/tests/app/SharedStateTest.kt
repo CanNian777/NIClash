@@ -1,6 +1,6 @@
-package com.follow.clash.models
+package io.niclash.proxy.models
 
-import com.follow.clash.common.AccessControlMode
+import io.niclash.proxy.common.AccessControlMode
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

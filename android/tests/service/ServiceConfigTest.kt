@@ -1,9 +1,9 @@
-package com.follow.clash.service
+package io.niclash.proxy.service
 
-import com.follow.clash.common.AccessControlMode
-import com.follow.clash.service.models.AccessControlProps
-import com.follow.clash.service.models.NotificationParams
-import com.follow.clash.service.models.VpnOptions
+import io.niclash.proxy.common.AccessControlMode
+import io.niclash.proxy.service.models.AccessControlProps
+import io.niclash.proxy.service.models.NotificationParams
+import io.niclash.proxy.service.models.VpnOptions
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame

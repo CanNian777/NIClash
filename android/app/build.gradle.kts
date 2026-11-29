@@ -35,7 +35,7 @@ val requestedTargetAbis = (project.findProperty("target-platform") as String?)
     .orEmpty()
 
 android {
-    namespace = "com.follow.clash"
+    namespace = "io.niclash.proxy"
     compileSdk = libs.versions.compileSdk.get().toInt()
     ndkVersion = libs.versions.ndkVersion.get()
 

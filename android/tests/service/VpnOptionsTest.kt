@@ -1,6 +1,6 @@
-package com.follow.clash.service.models
+package io.niclash.proxy.service.models
 
-import com.follow.clash.common.AccessControlMode
+import io.niclash.proxy.common.AccessControlMode
 import com.google.gson.JsonParser
 import java.net.Inet4Address
 import java.net.Inet6Address
