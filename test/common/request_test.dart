@@ -511,6 +511,67 @@ void main() {
         expect(release['tag_name'], 'v1.0.13');
       },
     );
+
+    test(
+      'windows stable feed and latest redirect fallbacks skip android-only releases',
+      () async {
+        final sumsAndroidOnly =
+            '${'a' * 64}  $releaseFilePrefix-1.0.17-android-arm64.apk\n';
+        final sumsWindows =
+            '${'b' * 64}  $releaseFilePrefix-1.0.16-windows-amd64-setup.exe\n';
+        final request = requestAnswering({
+          api: () => json({'message': 'rate limited'}, 403),
+          feed: () => ResponseBody.fromString(
+            feedOf(['android-v1.0.18', 'v1.0.17', 'windows-v1.0.16']),
+            200,
+          ),
+          published('v1.0.17'): () =>
+              ResponseBody.fromString(sumsAndroidOnly, 200),
+          published('windows-v1.0.16'): () =>
+              ResponseBody.fromString(sumsWindows, 200),
+        });
+
+        final release = await request.newestRelease(
+          UpdateChannel.stable,
+          targetOs: ReleaseOs.windows,
+        );
+        expect(release['tag_name'], 'windows-v1.0.16');
+        expect(
+          await request.checkForUpdate(
+            UpdateChannel.stable,
+            targetOs: ReleaseOs.windows,
+            installedVersion: '1.0.16',
+          ),
+          isNull,
+        );
+
+        final latestFallback = requestAnswering({
+          api: () => json({'message': 'rate limited'}, 403),
+          '$api/latest': () => json({'message': 'rate limited'}, 403),
+          feed: () => ResponseBody.fromString(feedOf(['v1.0.17']), 200),
+          'github.com/$repository/releases/latest': () => ResponseBody.fromString(
+            '',
+            302,
+            headers: {
+              HttpHeaders.locationHeader: [
+                'https://github.com/$repository/releases/tag/v1.0.17',
+              ],
+            },
+          ),
+          published('v1.0.17'): () =>
+              ResponseBody.fromString(sumsAndroidOnly, 200),
+        });
+
+        expect(
+          await latestFallback.checkForUpdate(
+            UpdateChannel.stable,
+            targetOs: ReleaseOs.windows,
+            installedVersion: '1.0.16',
+          ),
+          isNull,
+        );
+      },
+    );
   });
 
   test('releaseTagsOfFeed reads every entry and decodes the tag', () {
