@@ -37,23 +37,27 @@ class AetherGlassPalette {
       return AetherGlassPalette(
         isDark: true,
         pureBlack: pureBlack,
-        canvasBase: pureBlack ? Colors.black : const Color(0xFF070A12),
+        canvasBase: pureBlack ? Colors.black : const Color(0xFF0A1225),
         ambientPrimary: active
-            ? primary.withValues(alpha: 0.24)
+            ? Color.lerp(
+                primary,
+                const Color(0xFF188AFF),
+                .65,
+              )!.withValues(alpha: .23)
             : primary.withValues(alpha: 0.11),
         ambientSecondary: active
-            ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
+            ? const Color(0xFF7576FF).withValues(alpha: 0.15)
             : const Color(0xFF6366F1).withValues(alpha: 0.08),
         cardGradientTop: pureBlack
             ? const Color(0xD6181B22)
-            : const Color(0xCC1B2233),
+            : const Color(0xF21A2843),
         cardGradientBottom: pureBlack
             ? const Color(0xC20E1015)
-            : const Color(0xB8111624),
+            : const Color(0xED121F36),
         activeCardTint: primary.withValues(alpha: 0.14),
         insetFill: pureBlack
             ? const Color(0xB820242E)
-            : const Color(0x99242D42),
+            : const Color(0x99304365),
         rimHighlight: const Color(0x47FFFFFF),
         rimMid: const Color(0x1EFFFFFF),
         rimShadow: const Color(0x0DFFFFFF),
@@ -61,7 +65,7 @@ class AetherGlassPalette {
         hairline: const Color(0x1FFFFFFF),
         pillTrack: pureBlack
             ? const Color(0xB8181C24)
-            : const Color(0xB3171D2C),
+            : const Color(0xB30D1930),
         pillThumb: pureBlack
             ? const Color(0xE82A303D)
             : const Color(0xE6293349),
@@ -86,32 +90,36 @@ class AetherGlassPalette {
     return AetherGlassPalette(
       isDark: false,
       pureBlack: false,
-      canvasBase: const Color(0xFFF1F4FA),
+      canvasBase: const Color(0xFFEDF4FF),
       ambientPrimary: active
-          ? primary.withValues(alpha: 0.18)
+          ? Color.lerp(
+              primary,
+              const Color(0xFF37DBFF),
+              .68,
+            )!.withValues(alpha: .21)
           : primary.withValues(alpha: 0.08),
       ambientSecondary: active
-          ? const Color(0xFF38BDF8).withValues(alpha: 0.14)
+          ? const Color(0xFF898CFF).withValues(alpha: 0.17)
           : const Color(0xFF818CF8).withValues(alpha: 0.07),
-      cardGradientTop: const Color(0xEBFDFEFF),
-      cardGradientBottom: const Color(0xCCF6F8FD),
+      cardGradientTop: const Color(0xFAFFFFFF),
+      cardGradientBottom: const Color(0xE8FAFCFF),
       activeCardTint: primary.withValues(alpha: 0.08),
-      insetFill: const Color(0xB5E9EEF8),
+      insetFill: const Color(0xB5EAF1FB),
       rimHighlight: const Color(0xFAFFFFFF),
       rimMid: const Color(0xB8FFFFFF),
       rimShadow: const Color(0x280F172A),
       activeRim: primary.withValues(alpha: 0.45),
       hairline: const Color(0x1A0F172A),
-      pillTrack: const Color(0xB8E4EAF5),
+      pillTrack: const Color(0xDBE7EFFB),
       pillThumb: const Color(0xFAFFFFFF),
       cardShadows: const [
         BoxShadow(
-          color: Color(0x0D0F172A),
+          color: Color(0x09205291),
           offset: Offset(0, 2),
           blurRadius: 6,
         ),
         BoxShadow(
-          color: Color(0x120F172A),
+          color: Color(0x10275389),
           offset: Offset(0, 12),
           blurRadius: 28,
           spreadRadius: -8,

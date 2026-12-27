@@ -15,6 +15,7 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/card.dart';
 import 'package:fl_clash/views/dashboard/widgets/current_outbound.dart';
+import 'package:fl_clash/views/dashboard/widgets/nian_sky.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -594,8 +595,84 @@ void main() {
       await tester.pump();
     }
 
-    Finder startButton() =>
-        find.byWidgetPredicate((widget) => widget is PressRegion).last;
+    Finder startButton() => find.descendant(
+      of: find.byType(NianSky),
+      matching: find.byType(PressRegion),
+    );
+
+    testWidgets(
+      'sky follows a confirmed, visible connection and stops with it',
+      (tester) async {
+        container = containerWith();
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        container.read(runTimeProvider.notifier).value = 1;
+        await pumpCard(tester, density: DashboardDensity.mobile);
+        bool active() => tester.widget<NianSky>(find.byType(NianSky)).active;
+        expect(active(), isFalse);
+
+        container
+            .read(routeTrackerProvider.notifier)
+            .applySnapshot(
+              const RouteSnapshot(coreEpoch: 1, routeVersion: 1, running: true),
+            );
+        await tester.pump();
+        expect(active(), isTrue);
+        container.read(appVisibleProvider.notifier).shown = false;
+        await tester.pump();
+        expect(active(), isFalse);
+        container.read(appVisibleProvider.notifier).shown = true;
+        container
+            .read(routeTrackerProvider.notifier)
+            .applySnapshot(
+              const RouteSnapshot(coreEpoch: 2, routeVersion: 1, running: true),
+            );
+        await tester.pump();
+        expect(active(), isTrue);
+        container.read(runTimeProvider.notifier).value = null;
+        await tester.pump();
+        expect(active(), isFalse);
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets('the phone shows its chosen group and hides the IP on demand', (
+      tester,
+    ) async {
+      container = containerWith();
+      container.listen(groupsProvider, (_, _) {});
+      container.read(groupsProvider.notifier).value = [
+        for (final name in ['Auto', 'GLOBAL'])
+          Group(
+            type: GroupType.Selector,
+            name: name,
+            hidden: name == 'GLOBAL',
+            now: 'node-$name',
+            all: [Proxy(name: 'node-$name', type: 'ss')],
+          ),
+      ];
+      await pumpCard(tester, density: DashboardDensity.mobile);
+      expect(find.text('node-Auto', findRichText: true), findsOneWidget);
+      expect(find.text(_ip), findsOneWidget);
+      await tester.tap(find.byTooltip('Hide IP'));
+      await tester.pump();
+      expect(find.text(_ip), findsNothing);
+      expect(find.text('*****'), findsOneWidget);
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.global));
+      await tester.pump();
+      expect(find.text('node-GLOBAL', findRichText: true), findsOneWidget);
+      final before = tester.getSize(find.byType(CurrentOutboundCard));
+      container
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith(mode: Mode.direct));
+      await tester.pump();
+      expect(find.text('node-GLOBAL', findRichText: true), findsNothing);
+      expect(find.text('*****'), findsOneWidget);
+      expect(tester.getSize(find.byType(CurrentOutboundCard)), before);
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('dispatches each toggle through the shared running state', (
       tester,

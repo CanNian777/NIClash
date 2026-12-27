@@ -89,7 +89,12 @@ Future<MemorySnapshot> _readSnapshot(WidgetRef ref) async {
 class MemoryInfo extends ConsumerStatefulWidget {
   final MemoryReader? memoryReader;
 
-  const MemoryInfo({super.key, @visibleForTesting this.memoryReader});
+  const MemoryInfo({
+    super.key,
+    this.inline = false,
+    @visibleForTesting this.memoryReader,
+  });
+  final bool inline;
 
   @override
   ConsumerState<MemoryInfo> createState() => _MemoryInfoState();
@@ -153,6 +158,19 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
     final appLocalizations = context.appLocalizations;
     final density = DashboardDensityScope.of(context);
     final mobile = !density.isDesktop;
+    if (widget.inline) {
+      return ValueListenableBuilder(
+        valueListenable: _memoryStateNotifier,
+        builder: (_, memory, _) => DashboardStatusAction(
+          glyph: AppGlyphs.memory,
+          label: memory.total == 0
+              ? appLocalizations.memoryInfo
+              : dashboardTraffic(memory.total),
+          tooltip: appLocalizations.memoryInfo,
+          onPressed: _showDetail,
+        ),
+      );
+    }
     final summary = ValueListenableBuilder(
       valueListenable: _memoryStateNotifier,
       builder: (_, memory, _) =>

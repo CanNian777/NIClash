@@ -32,9 +32,9 @@ double _tabHeightOf(DashboardDensity density) => density.isCompact ? 32 : 36;
 
 double _rowHeightOf(DashboardDensity density) => density.isCompact ? 32 : 34;
 
-/// Keeps the pill tabs concentric with the card's corners.
+/// Align the feed tabs with the table cells, independent of the card radius.
 double _tabInsetOf(DashboardDensity density) =>
-    dashboardCardRadius(density) - _tabHeightOf(density) / 2;
+    dashboardCardPadding(density).left - _cellInset;
 
 double connectionsTableTop(DashboardDensity density, double scale) =>
     _tabInsetOf(density) + _tabHeightOf(density) * scale + _tableGap;
@@ -332,9 +332,8 @@ class _ConnectionsTableCardState extends ConsumerState<ConnectionsTableCard>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
+          SizedBox(
             height: headerHeight,
-            padding: EdgeInsets.symmetric(horizontal: tabInset - cellStart),
             child: LayoutBuilder(
               builder: (context, constraints) => DashboardCappedRow(
                 share: 0.45,

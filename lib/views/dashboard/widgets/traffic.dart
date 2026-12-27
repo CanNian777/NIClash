@@ -192,144 +192,304 @@ class SpeedCard extends ConsumerWidget {
   }
 }
 
-/// The phone's single card: both directions side by side.
-class NetworkSpeedCard extends ConsumerWidget {
+/// Upload and download use the same time window and vertical scale.
+class NetworkSpeedCard extends ConsumerStatefulWidget {
   const NetworkSpeedCard({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NetworkSpeedCard> createState() => _NetworkSpeedCardState();
+}
+
+class _NetworkSpeedCardState extends ConsumerState<NetworkSpeedCard> {
+  var _seconds = trafficSampleLength;
+
+  @override
+  Widget build(BuildContext context) {
+    final density = DashboardDensityScope.of(context);
+    final desktop = density.isDesktop;
+    final scale = DashboardDensityScope.scaleOf(context);
     final traffics = ref.watch(trafficsProvider);
     final total = ref.watch(totalTrafficProvider);
     final latest = traffics.list.safeLast(const Traffic());
+    final samples = traffics.list
+        .skip(math.max(0, traffics.length - _seconds))
+        .toList();
+    final peaks = {
+      for (final direction in TrafficDirection.values)
+        direction: samples.fold<num>(
+          0,
+          (peak, value) => math.max(peak, direction.of(value)),
+        ),
+    };
+    final ceiling = math.max(
+      _minSpeedScale,
+      peaks.values.reduce(math.max) * 1.08,
+    );
+    final dark = context.colorScheme.brightness == Brightness.dark;
+    final colors = {
+      TrafficDirection.download: dark
+          ? const Color(0xFF35D5FF)
+          : const Color(0xFF008FE6),
+      TrafficDirection.upload: dark
+          ? const Color(0xFFBB9AFF)
+          : const Color(0xFF8254E8),
+    };
+    final l10n = context.appLocalizations;
+    final hairline = AetherGlassPalette.of(context).hairline;
+    final chart = RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final y in const [-1.0, 0.0, 1.0])
+            Align(
+              alignment: Alignment(0, y),
+              child: Container(height: 1, color: hairline),
+            ),
+          for (final direction in colors.keys)
+            TrafficSeries(
+              key: ValueKey(direction),
+              values: [
+                for (final sample in samples) direction.of(sample).toDouble(),
+              ],
+              capacity: _seconds,
+              ceiling: ceiling,
+              color: colors[direction]!,
+            ),
+        ],
+      ),
+    );
+    final next = _seconds == trafficSampleLength ? 30 : trafficSampleLength;
     return DashboardCard(
-      semanticLabel: context.appLocalizations.networkSpeed,
+      semanticLabel: l10n.networkSpeed,
+      padding: desktop
+          ? const EdgeInsets.fromLTRB(20, 14, 20, 16)
+          : const EdgeInsets.fromLTRB(17, 12, 17, 14),
       child: Column(
+        mainAxisSize: desktop ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DashboardCardHeader(
             glyph: AppGlyphs.speed,
-            title: context.appLocalizations.networkSpeed,
+            title: l10n.networkSpeed,
+            trailing: [
+              Tooltip(
+                message: l10n.secondsCount(next),
+                child: PressSurface(
+                  fill: AetherGlassPalette.of(context).insetFill,
+                  shape: AppShape.all(10),
+                  onPressed: () => setState(() => _seconds = next),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 5,
+                      children: [
+                        GlyphIcon(
+                          AppGlyphs.clock,
+                          size: 13,
+                          color: context.colorScheme.onSurfaceVariant,
+                        ),
+                        Text(
+                          l10n.secondsCount(_seconds),
+                          style: DashboardText.label(context),
+                        ),
+                        GlyphIcon(
+                          AppGlyphs.swap,
+                          size: 13,
+                          color: context.colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 9),
           Row(
-            spacing: 10,
+            spacing: 12,
             children: [
-              for (final direction in TrafficDirection.values)
+              for (final direction in colors.keys)
                 Expanded(
                   child: _SpeedTile(
                     direction: direction,
+                    color: colors[direction]!,
                     speed: direction.of(latest),
                     total: direction.of(total),
-                    traffics: traffics,
+                    peak: peaks[direction]!,
                   ),
                 ),
             ],
           ),
+          const SizedBox(height: 10),
+          if (desktop)
+            Expanded(child: chart)
+          else
+            SizedBox(height: 46 * scale, child: chart),
         ],
       ),
     );
   }
 }
 
-/// Keeps one shape at every width, growing only when the text needs more. The
-/// chart fills the tile under the title row, behind the figure and the total.
+/// Plot just the samples we have. Padding a newly started session with
+/// zeroes would imply the network had been idle during that time.
+class TrafficSeries extends StatelessWidget {
+  const TrafficSeries({
+    super.key,
+    required this.values,
+    required this.capacity,
+    required this.ceiling,
+    required this.color,
+  }) : assert(capacity > 1),
+       assert(ceiling > 0);
+
+  final List<double> values;
+  final int capacity;
+  final double ceiling;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _TrafficPainter(this));
+}
+
+class _TrafficPainter extends CustomPainter {
+  const _TrafficPainter(this.series);
+  final TrafficSeries series;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final values = series.values;
+    if (values.isEmpty || size.shortestSide <= 8) return;
+    final bounds = (Offset.zero & size).deflate(3);
+    final step = bounds.width / (series.capacity - 1);
+    Offset point(int i) => Offset(
+      bounds.right - (values.length - 1 - i) * step,
+      bounds.bottom -
+          bounds.height * (values[i] / series.ceiling).clamp(0.0, 1.0),
+    );
+    final first = point(0);
+    final path = Path()..moveTo(first.dx, first.dy);
+    var last = first;
+    for (var i = 1; i < values.length; i++) {
+      final next = point(i);
+      // The segment passes through both measured values without overshoot.
+      path.cubicTo(
+        last.dx + step * .4,
+        last.dy,
+        next.dx - step * .4,
+        next.dy,
+        next.dx,
+        next.dy,
+      );
+      last = next;
+    }
+    final area = Path.from(path)
+      ..lineTo(last.dx, bounds.bottom)
+      ..lineTo(first.dx, bounds.bottom)
+      ..close();
+    final fill = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        series.color.withValues(alpha: .28),
+        series.color.withValues(alpha: .035),
+      ],
+    );
+    final ink = Paint()..color = series.color;
+    canvas
+      ..drawPath(area, Paint()..shader = fill.createShader(bounds))
+      ..drawPath(
+        path,
+        ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.9,
+      )
+      ..drawCircle(last, 3, ink..style = PaintingStyle.fill);
+  }
+
+  @override
+  bool shouldRepaint(_TrafficPainter oldDelegate) =>
+      oldDelegate.series.values != series.values ||
+      oldDelegate.series.ceiling != series.ceiling ||
+      oldDelegate.series.capacity != series.capacity ||
+      oldDelegate.series.color != series.color;
+}
+
 class _SpeedTile extends StatelessWidget {
   const _SpeedTile({
     required this.direction,
+    required this.color,
     required this.speed,
     required this.total,
-    required this.traffics,
+    required this.peak,
   });
 
   final TrafficDirection direction;
+  final Color color;
   final num speed;
   final num total;
-  final FixedList<Traffic> traffics;
-
-  static const _aspectRatio = 1.45;
-  static const _padding = EdgeInsets.fromLTRB(16, 14, 16, 12);
-  static const _titleGap = 4.0;
-  static const _bleed = 2.0;
+  final num peak;
 
   @override
   Widget build(BuildContext context) {
-    final palette = AetherGlassPalette.of(context);
-    final color = direction.glyphColorOf(context);
     final show = speed.traffic;
-    final scale = DashboardDensityScope.scaleOf(context);
-    final chartTop =
-        _padding.top + _titleGap + AppTextStyle.footnote.leading * scale;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return Container(
-          constraints: BoxConstraints(
-            minHeight: constraints.maxWidth / _aspectRatio,
-          ),
-          clipBehavior: Clip.antiAlias,
-          decoration: ShapeDecoration(
-            color: palette.insetFill,
-            shape: AppShape.all(DashboardCorner.mobileBlock).copyWith(
-              side: BorderSide(
-                color: palette.rimMid.withValues(alpha: 0.42),
-                width: 0.75,
-              ),
+    final l10n = context.appLocalizations;
+    final density = DashboardDensityScope.of(context);
+    return Tooltip(
+      message: l10n.trafficPeak('${dashboardTraffic(peak)}/s'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              spacing: 7,
+              children: [
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: color.withValues(alpha: .13),
+                    shape: AppShape.circle,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: GlyphIcon(direction.glyph, size: 16, color: color),
+                  ),
+                ),
+                _Figure(
+                  show: show,
+                  unit: _speedUnit(show),
+                  style: density.isDesktop
+                      ? AppTextStyle.title1
+                      : AppTextStyle.title2,
+                  unitStyle: AppTextStyle.caption1,
+                ),
+              ],
             ),
           ),
-          child: Stack(
-            children: [
-              Positioned(
-                left: -_bleed,
-                right: -_bleed,
-                top: chartTop,
-                bottom: -_bleed,
-                child: RepaintBoundary(
-                  child: _SpeedChart(direction: direction, traffics: traffics),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              spacing: 7,
+              children: [
+                Text(
+                  direction.labelOf(context),
+                  style: DashboardText.label(context),
                 ),
-              ),
-              Padding(
-                padding: _padding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      spacing: 4,
-                      children: [
-                        GlyphIcon(direction.glyph, size: 16, color: color),
-                        Flexible(
-                          child: Text(
-                            direction.labelOf(context),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.footnote
-                                .of(context, emphasized: true)
-                                .copyWith(
-                                  color: context.colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: _titleGap),
-                    _Figure(
-                      show: show,
-                      unit: _speedUnit(show),
-                      style: AppTextStyle.title1,
-                      unitStyle: AppTextStyle.footnote,
-                    ),
-                    Text(
-                      context.appLocalizations.trafficTotal(
-                        dashboardTraffic(total),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: DashboardText.label(context),
-                    ),
-                  ],
+                Text(
+                  l10n.trafficTotal(dashboardTraffic(total)),
+                  style: DashboardText.label(context),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }

@@ -64,7 +64,8 @@ String _sourceOf(BuildContext context, ProfileType type) => switch (type) {
 };
 
 class ProfilesCard extends ConsumerWidget {
-  const ProfilesCard({super.key});
+  const ProfilesCard({super.key, this.inline = false});
+  final bool inline;
 
   static const _soonDays = 7;
 
@@ -110,6 +111,31 @@ class ProfilesCard extends ConsumerWidget {
     final sync = profile != null && profile.type == ProfileType.url
         ? _SyncButton(profile: profile)
         : null;
+    if (inline) {
+      return Row(
+        children: [
+          Flexible(
+            child: DashboardStatusAction(
+              glyph: AppGlyphs.profiles,
+              label: [
+                profile?.realLabel ?? appLocalizations.addProfile,
+                if (usage != null) _percentOf(usage.share),
+                if (endText != null && expiry != null) endText,
+              ].join('  ·  '),
+              tooltip: appLocalizations.profile,
+              onPressed: () => _openProfile(context, profile),
+            ),
+          ),
+          if (switchable)
+            DashboardIconButton(
+              glyph: AppGlyphs.swap,
+              tooltip: appLocalizations.switchProfile,
+              onPressed: () => showProfilesSheet(context),
+            ),
+          ?sync,
+        ],
+      );
+    }
     final nameRow = Row(
       children: [
         Flexible(
@@ -131,6 +157,40 @@ class ProfilesCard extends ConsumerWidget {
           ),
       ],
     );
+    if (mobile && profile != null && usage != null) {
+      return DashboardCard(
+        semanticLabel: appLocalizations.profile,
+        onTap: () => _openProfile(context, profile),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 9,
+          children: [
+            Row(
+              spacing: 6,
+              children: [
+                GlyphIcon(
+                  AppGlyphs.profiles,
+                  size: 18,
+                  color: context.colorScheme.primary,
+                ),
+                Expanded(
+                  child: DashboardCappedRow(
+                    start: nameRow,
+                    end: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 5,
+                      children: [?end, ?sync],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            _UsageMeter(usage: usage, figure: AppTextStyle.callout, gap: 7),
+          ],
+        ),
+      );
+    }
     return DashboardCard(
       semanticLabel: appLocalizations.profile,
       onTap: mobile || profile == null
@@ -366,6 +426,15 @@ class _UsageMeter extends StatelessWidget {
         SizedBox(height: gap),
         AetherGlassProgressBar(
           value: usage.share,
+          gradient: usage.share >= _nearlyUsedShare
+              ? null
+              : const LinearGradient(
+                  colors: [
+                    Color(0xFF18C9ED),
+                    Color(0xFF3495FF),
+                    Color(0xFF9671FA),
+                  ],
+                ),
           color: usage.share >= _nearlyUsedShare
               ? DashboardColors.of(context).warn
               : context.colorScheme.primary,

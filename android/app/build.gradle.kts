@@ -58,6 +58,9 @@ android {
                 flutterTargetPlatformToAbi.values
             }
             ndk {
+                // Flutter seeds this set with every supported ABI. Keeping
+                // those defaults can advertise a plugin-only ABI to Android.
+                abiFilters.clear()
                 abiFilters.addAll(allowedAbis)
             }
         }

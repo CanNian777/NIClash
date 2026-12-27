@@ -6,7 +6,6 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/widgets/traffic.dart';
-import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,45 +97,58 @@ void main() {
     await teardownCard(tester);
   });
 
-  testWidgets('a phone tile keeps its ratio and charts under its title', (
-    tester,
-  ) async {
-    await pumpCard(tester, const NetworkSpeedCard());
-
-    for (final label in ['Upload', 'Download']) {
-      final tile = tileOf(label);
-      final rect = tester.getRect(tile);
-      expect(rect.height, closeTo(rect.width / 1.45, 0.5));
-
-      final chart = tester.getRect(
-        find.descendant(of: tile, matching: find.byType(LineChart)),
+  testWidgets(
+    'both directions share one time axis and scale as the window changes',
+    (tester) async {
+      addTraffic(const Traffic(up: 1024, down: 1 << 20));
+      for (var i = 0; i < 30; i++) {
+        addTraffic(const Traffic(up: 4096, down: 20480));
+      }
+      await pumpCard(tester, const NetworkSpeedCard());
+      final charts = find.byType(TrafficSeries);
+      expect(charts, findsNWidgets(2));
+      expect(tester.getRect(charts.first), tester.getRect(charts.last));
+      expect(
+        tester.getRect(charts.first).top,
+        greaterThan(tester.getRect(tileOf('Download')).bottom),
       );
-      final title = tester.getRect(
-        find.descendant(of: tile, matching: find.text(label)),
-      );
-      expect(chart.top, greaterThanOrEqualTo(title.bottom));
-      expect(chart.bottom, greaterThanOrEqualTo(rect.bottom));
-    }
+      final download = tester.widget<TrafficSeries>(charts.first);
+      final upload = tester.widget<TrafficSeries>(charts.last);
+      expect(download.capacity, 60);
+      expect(download.values.first, 1 << 20);
+      expect(download.ceiling, upload.ceiling);
+      expect(download.ceiling, greaterThanOrEqualTo(1 << 20));
+      expect(download.color, isNot(upload.color));
 
-    await teardownCard(tester);
-  });
+      await tester.tap(find.textContaining('60').first);
+      await tester.pump();
+      for (final chart in tester.widgetList<TrafficSeries>(charts)) {
+        expect(chart.capacity, 30);
+        expect(chart.values.length, 30);
+        expect(chart.ceiling, lessThan(1 << 20));
+      }
+      await tester.tap(find.textContaining('30').first);
+      await tester.pump();
+      expect(tester.widget<TrafficSeries>(charts.first).values.first, 1 << 20);
+      await teardownCard(tester);
+    },
+  );
 
-  testWidgets('a phone tile grows rather than clip a scaled up total', (
-    tester,
-  ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-
-    await pumpCard(tester, const NetworkSpeedCard());
-
-    final rect = tester.getRect(tileOf('Upload'));
-    expect(rect.height, greaterThan(rect.width / 1.45 + 1));
-    final total = tester.getRect(find.textContaining('Total').first);
-    expect(total.bottom, lessThanOrEqualTo(rect.bottom));
-    expect(tester.takeException(), isNull);
-
-    await teardownCard(tester);
-  });
+  testWidgets(
+    'a phone keeps both totals clear of the chart at large text sizes',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpCard(tester, const NetworkSpeedCard());
+      final chart = tester.getRect(find.byType(TrafficSeries).first);
+      expect(find.textContaining('Total'), findsNWidgets(2));
+      for (final tile in [tileOf('Upload'), tileOf('Download')]) {
+        expect(tester.getRect(tile).bottom, lessThan(chart.top));
+      }
+      expect(tester.takeException(), isNull);
+      await teardownCard(tester);
+    },
+  );
 
   testWidgets('a desktop card keeps its peak to the window it charts', (
     tester,

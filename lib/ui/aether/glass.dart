@@ -526,11 +526,13 @@ class AetherGlassProgressBar extends StatelessWidget {
     required this.value,
     this.color,
     this.height = 7,
+    this.gradient,
   });
 
   final double value;
   final Color? color;
   final double height;
+  final Gradient? gradient;
 
   @override
   Widget build(BuildContext context) {
@@ -561,12 +563,11 @@ class AetherGlassProgressBar extends StatelessWidget {
               height: height,
               decoration: ShapeDecoration(
                 shape: AppShape.full,
-                gradient: LinearGradient(
-                  colors: [
-                    Color.lerp(fill, Colors.white, 0.22)!,
-                    fill,
-                  ],
-                ),
+                gradient:
+                    gradient ??
+                    LinearGradient(
+                      colors: [Color.lerp(fill, Colors.white, 0.22)!, fill],
+                    ),
                 shadows: [
                   BoxShadow(
                     color: fill.withValues(alpha: 0.42),

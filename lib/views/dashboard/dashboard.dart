@@ -69,10 +69,52 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final editing = _editing;
     final gap = cardSpacingOf(context, ref.watch(viewModeProvider));
     final appLocalizations = context.appLocalizations;
+    final windows = !editable && platform == SupportPlatform.Windows;
+    final canSearch =
+        windows &&
+        ref.watch(
+          visibleGroupsStateProvider.select(
+            (groups) => groups.value.isNotEmpty,
+          ),
+        );
+    void search() => showProxiesSheet(context, search: true);
     return Scaffold(
+      onQuickSearch: canSearch ? search : null,
       backgroundColor: Colors.transparent,
-      title: editing ? appLocalizations.editDashboard : appName,
+      title: editing
+          ? appLocalizations.editDashboard
+          : windows
+          ? appLocalizations.dashboard
+          : appName,
+      titleWidget: !editing && editable && platform == SupportPlatform.Android
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                Image.asset(
+                  'assets/images/icon.png',
+                  width: 28,
+                  height: 28,
+                  cacheWidth: 96,
+                  excludeFromSemantics: true,
+                ),
+                const Flexible(
+                  child: Text(
+                    appName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            )
+          : null,
       actions: [
+        if (canSearch) _SearchProxies(onPressed: search),
+        if (windows ||
+            (!editing &&
+                platform == SupportPlatform.Android &&
+                size.width >= 360))
+          const _SkyThemeButton(),
         if (!editing) const LiveStatusButton(),
         if (editable && !editing)
           AppBarActionButton(
@@ -119,13 +161,96 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   }
 }
 
-/// Liquid Glass macOS/iOS 26 inspired asymmetric Bento desktop workspace:
-/// - Wide windows: Left "Command Stage" (Hero power orb + Mode capsule +
-///   Takeover switches + live Proxy Groups wall) paired beside Right
-///   "Telemetry Workspace" (Download/Upload curves + Service Status + Active
-///   Profile / LAN / Memory + full-width Live Connections table).
-/// - Medium windows: Clean two-column glass Bento flow with zero horizontal
-///   crowding or nested scroll conflicts.
+class _SearchProxies extends StatelessWidget {
+  const _SearchProxies({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
+    final scheme = context.colorScheme;
+    return Tooltip(
+      message: '${l10n.search} · ${l10n.proxies} (Ctrl+K)',
+      child: PressSurface(
+        fill: AetherGlassPalette.of(context).cardGradientTop,
+        shape: AppShape.all(14),
+        onPressed: onPressed,
+        child: SizedBox(
+          width: 216,
+          height: 38,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              spacing: 8,
+              children: [
+                GlyphIcon(
+                  AppGlyphs.search,
+                  size: 17,
+                  color: scheme.onSurfaceVariant,
+                ),
+                Expanded(
+                  child: Text(
+                    '${l10n.search} · ${l10n.proxies}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyle.footnote
+                        .of(context)
+                        .copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ),
+                Text(
+                  'Ctrl K',
+                  style: AppTextStyle.caption1
+                      .of(context)
+                      .copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SkyThemeButton extends ConsumerWidget {
+  const _SkyThemeButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.appLocalizations;
+    final current = ref.watch(
+      themeSettingProvider.select((props) => props.themeMode),
+    );
+    return AppBarActionButton(
+      data: IconButtonData(
+        glyph: AppGlyphs.sun,
+        tooltip: l10n.themeMode,
+        onPressed: null,
+        menuItems: () => [
+          for (final (value, text) in [
+            (ThemeMode.system, l10n.auto),
+            (ThemeMode.light, l10n.light),
+            (ThemeMode.dark, l10n.dark),
+          ])
+            PopupMenuItem(
+              label: text,
+              checked: current == value,
+              onPressed: () {
+                if (!context.mounted) return;
+                ref
+                    .read(themeSettingProvider.notifier)
+                    .update((state) => state.copyWith(themeMode: value));
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Narrow windows stack the control rows. Wider Windows layouts reserve the
+/// full width below the two overview rows for the live connection feed.
 class _DesktopDashboard extends StatelessWidget {
   const _DesktopDashboard({
     required this.platform,
@@ -171,6 +296,16 @@ class _DesktopDashboard extends StatelessWidget {
           end: base.end + extraInset,
         );
 
+        if (platform == SupportPlatform.Windows &&
+            canvasWidth >= _desktopSplitMinWidth * scale) {
+          return _WindowsDashboard(
+            padding: padding.copyWith(
+              bottom: 8 + MediaQuery.paddingOf(context).bottom,
+            ),
+            gap: gap.clamp(12.0, 16.0),
+          );
+        }
+
         Widget sized(double height, Widget child) =>
             SizedBox(height: height, child: child);
 
@@ -201,7 +336,9 @@ class _DesktopDashboard extends StatelessWidget {
               children: [
                 sized(
                   heroHeight,
-                  const RepaintBoundary(child: CurrentOutboundCard()),
+                  const _OnScreen(
+                    child: RepaintBoundary(child: CurrentOutboundCard()),
+                  ),
                 ),
                 sized(
                   modeHeight,
@@ -251,7 +388,8 @@ class _DesktopDashboard extends StatelessWidget {
             ? 2
             : 1;
 
-        final leftTopHeight = heroHeight + modeHeight + takeoverHeight + gap * 3;
+        final leftTopHeight =
+            heroHeight + modeHeight + takeoverHeight + gap * 3;
         final rightRowHeight = threeTelemetryCols
             ? cardRowHeight
             : (compact ? 152 : 164) * scale;
@@ -294,11 +432,7 @@ class _DesktopDashboard extends StatelessWidget {
                 ),
                 sized(
                   rightRowHeight,
-                  rowOf(const [
-                    ProfilesCard(),
-                    IntranetIpCard(),
-                    MemoryInfo(),
-                  ]),
+                  rowOf(const [ProfilesCard(), IntranetIpCard(), MemoryInfo()]),
                 ),
               ]
             : [
@@ -339,7 +473,9 @@ class _DesktopDashboard extends StatelessWidget {
                     children: [
                       sized(
                         heroHeight,
-                        const RepaintBoundary(child: CurrentOutboundCard()),
+                        const _OnScreen(
+                          child: RepaintBoundary(child: CurrentOutboundCard()),
+                        ),
                       ),
                       sized(
                         modeHeight,
@@ -380,6 +516,99 @@ class _DesktopDashboard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The overview has two rows with a shared column boundary. The feed gets
+/// the remaining height and falls back to counters on a short window.
+class _WindowsDashboard extends StatelessWidget {
+  const _WindowsDashboard({required this.padding, required this.gap});
+
+  final EdgeInsetsDirectional padding;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    final density = DashboardDensityScope.of(context);
+    final scale = DashboardDensityScope.scaleOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth - padding.horizontal;
+        final statusHeight = 40 * scale;
+        final room =
+            constraints.maxHeight - padding.vertical - statusHeight - gap * 2;
+        final minTable = connectionsTableMinHeight(density, scale);
+        final live = room >= 362 * scale + minTable;
+        final minFeed = live ? minTable : 112 * scale;
+        final rows = (room - minFeed).clamp(362 * scale, 480 * scale);
+        final top = (rows * .52).clamp(192 * scale, 248 * scale);
+        final middle = rows - top;
+        final feed = math.max(minFeed, room - rows);
+        final controls = (width * .36).clamp(306 * scale, 478 * scale);
+
+        Widget pair(double height, Widget left, Widget right) {
+          return SizedBox(
+            height: height,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: gap,
+              children: [
+                Expanded(child: RepaintBoundary(child: left)),
+                SizedBox(
+                  width: controls,
+                  child: RepaintBoundary(child: right),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return SingleChildScrollView(
+          padding: padding,
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              pair(
+                top,
+                const _OnScreen(child: CurrentOutboundCard(panoramic: true)),
+                const NetworkControlCard(),
+              ),
+              SizedBox(height: gap),
+              pair(
+                middle,
+                const NetworkSpeedCard(),
+                live
+                    ? const ProxyGroupsCard(dense: true)
+                    : const ProxyGroupsSummaryCard(),
+              ),
+              SizedBox(height: gap),
+              SizedBox(
+                height: feed,
+                child: RepaintBoundary(
+                  child: live
+                      ? const ConnectionsTableCard()
+                      : const ConnectionStatsCard(),
+                ),
+              ),
+              SizedBox(
+                height: statusHeight,
+                child: const Row(
+                  spacing: 8,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(flex: 2, child: ProfilesCard(inline: true)),
+                    Flexible(child: ServiceStatusCard(inline: true)),
+                    Flexible(child: MemoryInfo(inline: true)),
+                    Flexible(child: IntranetIpCard(inline: true)),
+                  ],
+                ),
+              ),
+            ],
           ),
         );
       },

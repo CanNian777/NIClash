@@ -28,7 +28,8 @@ typedef _LanRowMetrics = ({
 });
 
 class IntranetIpCard extends ConsumerWidget {
-  const IntranetIpCard({super.key});
+  const IntranetIpCard({super.key, this.inline = false});
+  final bool inline;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,6 +39,34 @@ class IntranetIpCard extends ConsumerWidget {
     final appLocalizations = context.appLocalizations;
     final colorScheme = context.colorScheme;
     final localIp = ref.watch(localIpProvider);
+    if (inline) {
+      final hidden = ref.watch(
+        appSettingProvider.select((state) => state.hideIp),
+      );
+      return DashboardStatusAction(
+        glyph: AppGlyphs.devices,
+        label: hidden || localIp == null || localIp.isEmpty
+            ? appLocalizations.intranetIP
+            : localIp,
+        tooltip: appLocalizations.intranetIP,
+        onPressed: () => showNestedSheet<void>(
+          context,
+          builder: (context) => Scaffold(
+            title: appLocalizations.network,
+            body: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.fromLTRB(
+                16,
+                context.contentTopPadding,
+                16,
+                16 + context.bottomInset,
+              ),
+              children: const [IntranetIpCard()],
+            ),
+          ),
+        ),
+      );
+    }
     final allowLan = ref.watch(
       patchClashConfigProvider.select((state) => state.allowLan),
     );

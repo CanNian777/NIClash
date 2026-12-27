@@ -2,6 +2,54 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.17",
+      "tag": "v1.0.17",
+      "date": "2026-12-28",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "nian-sky-connected-dashboard",
+              "scope": "dashboard",
+              "text": "Add day and night Nian illustrations that animate on a confirmed connection and pause off screen or when reduced motion is enabled"
+            },
+            {
+              "id": "dashboard-shared-traffic-chart",
+              "scope": "dashboard",
+              "text": "Plot upload and download on the same scale with a choice of 30 or 60 seconds"
+            },
+            {
+              "id": "android-dashboard-group-link",
+              "scope": "android",
+              "text": "Show the selected proxy, latency and exit IP on the connection card and streamline subscription usage"
+            },
+            {
+              "id": "windows-dashboard-quick-search",
+              "scope": "windows",
+              "text": "Pair the connection card with network controls on wide windows, expand the live feed and add Ctrl+K proxy search"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "transparent-scaffold-header-tint",
+              "scope": "ui",
+              "text": "Use the page color for the header fade on transparent screens"
+            },
+            {
+              "id": "android-single-abi-filter",
+              "scope": "android",
+              "text": "Prevent plugin libraries for unrequested architectures from causing Android to select an incompatible ABI at launch"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.16",
       "tag": "windows-v1.0.16",
       "date": "2026-12-01",

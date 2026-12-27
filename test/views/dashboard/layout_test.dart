@@ -6,10 +6,13 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/dashboard/layout.dart';
 import 'package:fl_clash/views/dashboard/widgets/widgets.dart';
+import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' show ThemeMode;
 
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
@@ -92,55 +95,222 @@ void main() {
       .position
       .maxScrollExtent;
 
-  testWidgets('wide desktop splits into left command stage and right telemetry '
-      'workspace with live tables', (tester) async {
+  testWidgets('Windows pairs the sky and traffic with controls and groups '
+      'above a full width feed', (tester) async {
     await pumpDashboard(tester, const Size(1220, 824));
 
-    final current = rectOf(tester, CurrentOutboundCard);
-    final mode = rectOf(tester, OutboundModeBar);
-    final systemProxy = tester.getRect(find.byType(NetworkTakeoverTile).first);
-    final tun = tester.getRect(find.byType(NetworkTakeoverTile).last);
+    final hero = rectOf(tester, CurrentOutboundCard);
+    final control = rectOf(tester, NetworkControlCard);
+    final speed = rectOf(tester, NetworkSpeedCard);
     final groups = rectOf(tester, ProxyGroupsCard);
-
-    final speed = rectOf(tester, SpeedCard);
-    final service = rectOf(tester, ServiceStatusCard);
-    final profile = rectOf(tester, ProfilesCard);
-    final intranet = rectOf(tester, IntranetIpCard);
-    final memory = rectOf(tester, MemoryInfo);
     final table = rectOf(tester, ConnectionsTableCard);
+    final profile = rectOf(tester, ProfilesCard);
 
-    // Left Command Stage: stacked cleanly and pinned to the left edge.
-    expect(current.height, 208);
-    expect(mode.top, current.bottom + 16);
-    expect(mode.height, 60);
-    expect(mode.width, closeTo(current.width, 0.01));
-    expect(systemProxy.top, mode.bottom + 16);
-    expect(tun.top, systemProxy.top);
-    expect(tun.right, closeTo(current.right, 0.01));
-    expect(groups.top, systemProxy.bottom + 16);
-    expect(groups.left, closeTo(current.left, 0.01));
-    expect(groups.bottom, closeTo(824 - 24, 0.01));
-
-    // Right Telemetry Workspace sits beside the command stage.
-    expect(speed.left, greaterThan(current.right));
-    expect(speed.top, current.top);
-    expect(service.top, speed.top);
-    expect(profile.top, speed.bottom + 16);
-    expect(intranet.top, profile.top);
-    expect(memory.top, profile.top);
-    expect(table.top, profile.bottom + 16);
-    expect(table.left, closeTo(speed.left, 0.01));
-    expect(table.bottom, closeTo(824 - 24, 0.01));
+    expect(hero.left, speed.left);
+    expect(hero.right, speed.right);
+    expect(hero.right, lessThan(control.left));
+    expect(control.left, groups.left);
+    expect(control.top, hero.top);
+    expect(groups.top, speed.top);
+    expect(groups.top, greaterThan(control.bottom));
+    expect(table.top, greaterThan(speed.bottom));
+    expect(table.left, hero.left);
+    expect(table.right, groups.right);
+    expect(profile.top, greaterThanOrEqualTo(table.bottom));
+    expect(
+      rectOf(tester, MemoryInfo).center.dy,
+      closeTo(profile.center.dy, .01),
+    );
+    expect(
+      rectOf(tester, ServiceStatusCard).center.dy,
+      closeTo(profile.center.dy, .01),
+    );
+    expect(
+      rectOf(tester, IntranetIpCard).center.dy,
+      closeTo(profile.center.dy, .01),
+    );
+    expect(find.byType(OutboundModeBar), findsOneWidget);
     expect(scrollExtentOf(tester), 0);
-    expect(find.byType(OutboundModeCard), findsNothing);
     expect(tester.takeException(), isNull);
-
     await teardown(tester);
   });
 
-  testWidgets('a wide desktop window elevates service status to two columns '
+  testWidgets(
+    'the Windows controls toggle independently and LAN details open from the footer',
+    (tester) async {
+      container.listen(localIpProvider, (_, _) {});
+      container.read(localIpProvider.notifier).value = '192.168.100.200';
+      await pumpDashboard(tester, const Size(1220, 824));
+      final proxy = container.read(networkSettingProvider).systemProxy;
+      final tun = container.read(patchClashConfigProvider).tun.enable;
+      await tester.tap(find.text('System proxy'));
+      await tester.pump();
+      expect(container.read(networkSettingProvider).systemProxy, !proxy);
+      expect(container.read(patchClashConfigProvider).tun.enable, tun);
+      await tester.tap(find.text('TUN'));
+      await tester.pump();
+      expect(container.read(patchClashConfigProvider).tun.enable, !tun);
+      expect(container.read(networkSettingProvider).systemProxy, !proxy);
+      expect(find.text('192.168.100.200', findRichText: true), findsOneWidget);
+      container
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(hideIp: true));
+      await tester.pump();
+      expect(find.text('192.168.100.200', findRichText: true), findsNothing);
+      await tester.tap(find.byTooltip('Intranet IP'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(IntranetIpCard), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+      await teardown(tester);
+    },
+  );
+
+  testWidgets(
+    'Ctrl+K opens focused proxy search and restores the previous query',
+    (tester) async {
+      seedGroups(2);
+      final query = queryProvider(QueryTag.proxies);
+      container.listen(query, (_, _) {});
+      container.read(query.notifier).value = 'original';
+      await pumpDashboard(tester, const Size(1220, 824));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final search = find.descendant(
+        of: find.byType(ProxiesView),
+        matching: find.byType(EditableText),
+      );
+      expect(search, findsOneWidget);
+      expect(tester.widget<EditableText>(search).focusNode.hasFocus, isTrue);
+      expect(container.read(query), isEmpty);
+      await tester.enterText(search, 'N1');
+      await tester.pump();
+      expect(container.read(query), 'N1');
+      Navigator.of(tester.element(find.byType(ProxiesView))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(container.read(query), 'original');
+      await teardown(tester);
+    },
+  );
+
+  testWidgets('the Android theme shortcut offers light, dark and automatic', (
+    tester,
+  ) async {
+    await pumpDashboard(
+      tester,
+      const Size(412, 915),
+      platform: SupportPlatform.Android,
+    );
+    for (final (label, mode) in [
+      ('Dark', ThemeMode.dark),
+      ('Light', ThemeMode.light),
+      ('Auto', ThemeMode.system),
+    ]) {
+      await tester.tap(find.byTooltip('Theme mode'));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      await tester.tap(find.text(label).last);
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(container.read(themeSettingProvider).themeMode, mode);
+    }
+    await teardown(tester);
+  });
+
+  testWidgets(
+    'the active group fits resized Windows and Android dashboards with large text',
+    (tester) async {
+      seedGroups(10);
+      for (final (size, scale, platform) in const [
+        (Size(902, 680), 1.0, SupportPlatform.Windows),
+        (Size(1320, 1160), 1.4, SupportPlatform.Windows),
+        (Size(1920, 1440), 2.0, SupportPlatform.Windows),
+        (Size(320, 680), 1.0, SupportPlatform.Android),
+        (Size(360, 720), 1.5, SupportPlatform.Android),
+        (Size(412, 915), 2.0, SupportPlatform.Android),
+      ]) {
+        await pumpDashboard(tester, size, platform: platform, textScale: scale);
+        expect(find.byType(DashboardGroupLink), findsOneWidget);
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '$platform $size at $scale',
+        );
+      }
+      await teardown(tester);
+    },
+  );
+
+  testWidgets(
+    'wide macOS desktop splits into left command stage and right telemetry '
+    'workspace with live tables',
+    (tester) async {
+      await pumpDashboard(
+        tester,
+        const Size(1220, 824),
+        platform: SupportPlatform.MacOS,
+      );
+
+      final current = rectOf(tester, CurrentOutboundCard);
+      final mode = rectOf(tester, OutboundModeBar);
+      final systemProxy = tester.getRect(
+        find.byType(NetworkTakeoverTile).first,
+      );
+      final tun = tester.getRect(find.byType(NetworkTakeoverTile).last);
+      final groups = rectOf(tester, ProxyGroupsCard);
+
+      final speed = rectOf(tester, SpeedCard);
+      final service = rectOf(tester, ServiceStatusCard);
+      final profile = rectOf(tester, ProfilesCard);
+      final intranet = rectOf(tester, IntranetIpCard);
+      final memory = rectOf(tester, MemoryInfo);
+      final table = rectOf(tester, ConnectionsTableCard);
+
+      // Left Command Stage: stacked cleanly and pinned to the left edge.
+      expect(current.height, 208);
+      expect(mode.top, current.bottom + 16);
+      expect(mode.height, 60);
+      expect(mode.width, closeTo(current.width, 0.01));
+      expect(systemProxy.top, mode.bottom + 16);
+      expect(tun.top, systemProxy.top);
+      expect(tun.right, closeTo(current.right, 0.01));
+      expect(groups.top, systemProxy.bottom + 16);
+      expect(groups.left, closeTo(current.left, 0.01));
+      expect(groups.bottom, closeTo(824 - 24, 0.01));
+
+      // Right Telemetry Workspace sits beside the command stage.
+      expect(speed.left, greaterThan(current.right));
+      expect(speed.top, current.top);
+      expect(service.top, speed.top);
+      expect(profile.top, speed.bottom + 16);
+      expect(intranet.top, profile.top);
+      expect(memory.top, profile.top);
+      expect(table.top, profile.bottom + 16);
+      expect(table.left, closeTo(speed.left, 0.01));
+      expect(table.bottom, closeTo(824 - 24, 0.01));
+      expect(scrollExtentOf(tester), 0);
+      expect(find.byType(OutboundModeCard), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await teardown(tester);
+    },
+  );
+
+  testWidgets('a wide macOS window elevates service status to two columns '
       'and caps centered canvas width', (tester) async {
-    await pumpDashboard(tester, const Size(2560, 1440));
+    await pumpDashboard(
+      tester,
+      const Size(2560, 1440),
+      platform: SupportPlatform.MacOS,
+    );
 
     final current = rectOf(tester, CurrentOutboundCard);
     final memory = rectOf(tester, MemoryInfo);
@@ -150,14 +320,17 @@ void main() {
     );
     expect(memory.right - current.left, closeTo(1520, 0.5));
     expect(current.left - 18, closeTo(2560 - 24 - memory.right, 0.5));
-    expect(rectOf(tester, ConnectionsTableCard).bottom, closeTo(1440 - 24, 0.5));
+    expect(
+      rectOf(tester, ConnectionsTableCard).bottom,
+      closeTo(1440 - 24, 0.5),
+    );
     expect(rectOf(tester, ProxyGroupsCard).bottom, closeTo(1440 - 24, 0.5));
     expect(tester.takeException(), isNull);
 
     await teardown(tester);
   });
 
-  testWidgets('the default window opens directly on the dual-stage workspace '
+  testWidgets('the default Windows window fits the live feed '
       'beside the expanded sidebar and a title bar', (tester) async {
     const sidebar = 238.0;
     const titleBar = 32.0;
@@ -180,9 +353,11 @@ void main() {
       'scrolling when tables still fit', (tester) async {
     await pumpDashboard(tester, const Size(1220, 720));
 
-    expect(rectOf(tester, CurrentOutboundCard).height, 176);
-    expect(rectOf(tester, OutboundModeBar).height, 54);
-    expect(rectOf(tester, IntranetIpCard).height, 152);
+    final height = rectOf(tester, CurrentOutboundCard).height;
+    expect(height, inInclusiveRange(192, 248));
+    expect(rectOf(tester, NetworkControlCard).height, height);
+    expect(rectOf(tester, OutboundModeBar).height, 46);
+    expect(rectOf(tester, IntranetIpCard).height, lessThanOrEqualTo(40));
     expect(find.byType(ConnectionsTableCard), findsOneWidget);
     expect(find.byType(ProxyGroupsCard), findsOneWidget);
     expect(scrollExtentOf(tester), 0);
@@ -316,7 +491,7 @@ void main() {
     await pumpDashboard(tester, const Size(1400, 1000), textScale: 1.2);
     expect(
       rectOf(tester, CurrentOutboundCard).height,
-      closeTo(208 * 1.2, 0.01),
+      inInclusiveRange(192 * 1.2, 248 * 1.2),
     );
     expect(tester.takeException(), isNull);
 

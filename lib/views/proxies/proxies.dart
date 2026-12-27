@@ -11,7 +11,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'tab.dart';
 
 class ProxiesView extends ConsumerStatefulWidget {
-  const ProxiesView({super.key, this.picker = false});
+  const ProxiesView({
+    super.key,
+    this.picker = false,
+    this.openSearchOnStart = false,
+  });
+  final bool openSearchOnStart;
 
   /// Leaves the bar only its search and delay test, for picking a proxy from a
   /// sheet.
@@ -175,6 +180,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
       menuItems: picker ? const [] : _buildMenuItems(context, style),
       title: context.appLocalizations.proxies,
       searchState: AppBarSearchState(onSearch: _onSearch),
+      openSearchOnStart: widget.openSearchOnStart,
       body: switch (style.type) {
         ProxiesType.tab => _tabView,
         ProxiesType.list => const ProxiesListView(),

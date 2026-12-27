@@ -105,8 +105,8 @@ abstract final class DashboardShadows {
 /// Off the [AppCorner] scale: a dashboard card is taller than any other
 /// surface in the app and keeps a larger corner than a sheet.
 abstract final class DashboardCorner {
-  static const desktopCard = 32.0;
-  static const mobileCard = 34.0;
+  static const desktopCard = 24.0;
+  static const mobileCard = 26.0;
   static const block = 20.0;
   static const mobileBlock = 22.0;
   static const tab = 16.0;
@@ -128,9 +128,8 @@ String dashboardTraffic(num bytes) {
 
 /// The dashboard's text roles; every figure reads in tabular digits.
 abstract final class DashboardText {
-  static TextStyle cardTitle(BuildContext context) => AppTextStyle.footnote
-      .of(context, emphasized: true)
-      .copyWith(color: context.colorScheme.onSurfaceVariant);
+  static TextStyle cardTitle(BuildContext context) =>
+      AppTextStyle.subheadline.of(context, emphasized: true);
 
   static TextStyle mobileCardTitle(BuildContext context) =>
       AppTextStyle.subheadline.of(context, emphasized: true);

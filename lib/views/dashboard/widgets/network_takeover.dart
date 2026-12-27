@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'card.dart';
+import 'outbound_mode.dart';
 
 typedef _RowMetrics = ({
   EdgeInsets padding,
@@ -157,6 +158,69 @@ String _titleOf(BuildContext context, TakeoverSwitch kind) => switch (kind) {
   TakeoverSwitch.systemProxy => context.appLocalizations.systemProxy,
   TakeoverSwitch.tun => context.appLocalizations.tun,
 };
+
+/// Keeps mode, system proxy and TUN within the same desktop panel.
+class NetworkControlCard extends StatelessWidget {
+  const NetworkControlCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = DashboardDensityScope.scaleOf(context);
+    final title = context.appLocalizations.networkTakeover;
+    const metrics = (
+      padding: EdgeInsets.fromLTRB(0, 0, 4, 0),
+      titleStart: 2.0,
+      radius: 12.0,
+      icon: 32.0,
+      subtitle: false,
+    );
+    return DashboardCard(
+      semanticLabel: title,
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showIcon = DashboardSwitchRow.iconFits(
+            context,
+            width: constraints.maxWidth,
+            iconSize: metrics.icon,
+            padding: metrics.padding,
+            extraReservedWidth: 36,
+            titles: [
+              for (final kind in TakeoverSwitch.values) _titleOf(context, kind),
+            ],
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DashboardCardHeader(glyph: AppGlyphs.shuffle, title: title),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 46 * scale,
+                child: const OutboundModeBar(embedded: true),
+              ),
+              const SizedBox(height: 6),
+              for (final kind in TakeoverSwitch.values) ...[
+                if (kind == TakeoverSwitch.tun)
+                  Container(
+                    height: 1,
+                    color: AetherGlassPalette.of(context).hairline,
+                  ),
+                Expanded(
+                  child: _TakeoverRow(
+                    kind: kind,
+                    metrics: metrics,
+                    showIcon: showIcon,
+                    color: Colors.transparent,
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
 
 /// Both switches in one card, for the card list of a narrow window.
 class NetworkTakeoverCard extends StatelessWidget {

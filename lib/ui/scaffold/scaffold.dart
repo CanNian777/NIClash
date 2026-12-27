@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 
+import 'package:fl_clash/ui/aether/tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -59,6 +60,10 @@ class Scaffold extends StatefulWidget {
   /// at its foot beside cancel, where SwiftUI sets one on macOS.
   final IconButtonData? confirmationAction;
   final AppBarSearchState? searchState;
+  final bool openSearchOnStart;
+
+  /// Opens a search destination from the active page with Ctrl+K.
+  final VoidCallback? onQuickSearch;
   final List<IconButtonData> searchActions;
 
   /// Keeps search a button in the bar on a phone page that would dock it at
@@ -95,6 +100,8 @@ class Scaffold extends StatefulWidget {
     this.backAction,
     this.isLoading = false,
     this.searchState,
+    this.openSearchOnStart = false,
+    this.onQuickSearch,
     this.searchActions = const [],
     this.searchInBar = false,
     this.selectionActions = const [],
@@ -162,6 +169,16 @@ class ScaffoldState extends State<Scaffold>
       }
     });
     HardwareKeyboard.instance.addHandler(_handleSearchShortcut);
+    if (widget.openSearchOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _appBarState.value == null || _isSearch) return;
+        if (_searchDocked) {
+          _searchFocusNode.requestFocus();
+        } else {
+          _handleToSearch();
+        }
+      });
+    }
   }
 
   Future<void> _updateSearchState(AppBarSearchStateBuilder builder) async {
@@ -238,6 +255,17 @@ class ScaffoldState extends State<Scaffold>
   }
 
   bool _handleSearchShortcut(KeyEvent event) {
+    final quickSearch = widget.onQuickSearch;
+    if (quickSearch != null &&
+        event is KeyDownEvent &&
+        !_sorting &&
+        controlSingleActivator(
+          LogicalKeyboardKey.keyK,
+        ).accepts(event, HardwareKeyboard.instance) &&
+        _isFrontmost) {
+      quickSearch();
+      return true;
+    }
     if (event is! KeyDownEvent ||
         _appBarState.value == null ||
         _sorting ||
@@ -783,7 +811,11 @@ class ScaffoldState extends State<Scaffold>
     final uncovered = ReverseAnimation(sheetCoverOf(context));
     return ScaffoldBar(
       isCompact: isCompact,
-      backgroundColor: widget.backgroundColor,
+      // FloatingHeader applies its own opacity. Transparent black would
+      // otherwise become a dark scrim even on light pages.
+      backgroundColor: widget.backgroundColor?.a == 0
+          ? AetherGlassPalette.of(context).canvasBase
+          : widget.backgroundColor,
       loading: _loadingNotifier,
       listenable: Listenable.merge([_appBarState, _searchCovered]),
       builder: (_) {

@@ -20,8 +20,8 @@ EdgeInsets dashboardCardPadding(DashboardDensity density) => switch (density) {
     vertical: 16,
   ),
   DashboardDensity.mobile => const EdgeInsets.symmetric(
-    horizontal: 20,
-    vertical: 18,
+    horizontal: 18,
+    vertical: 14,
   ),
 };
 
@@ -111,7 +111,7 @@ class DashboardCardHeader extends StatelessWidget {
     final mobile = !DashboardDensityScope.of(context).isDesktop;
     final scale = DashboardDensityScope.scaleOf(context);
     final colorScheme = context.colorScheme;
-    final iconColor = colorScheme.onSurfaceVariant;
+    final iconColor = colorScheme.primary;
     final style = mobile
         ? DashboardText.mobileCardTitle(context)
         : DashboardText.cardTitle(context);
@@ -650,6 +650,57 @@ class DashboardFadeOut extends StatelessWidget {
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: child,
+      ),
+    );
+  }
+}
+
+/// A compact dashboard shortcut with the same detail action as the full card.
+class DashboardStatusAction extends StatelessWidget {
+  const DashboardStatusAction({
+    super.key,
+    required this.glyph,
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+    this.color,
+  });
+  final Glyph glyph;
+  final String label;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: PressSurface(
+        fill: Colors.transparent,
+        shape: AppShape.all(10),
+        onPressed: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 7,
+            children: [
+              GlyphIcon(
+                glyph,
+                size: 16,
+                color: color ?? context.colorScheme.primary,
+              ),
+              Flexible(
+                child: EmojiText(
+                  label,
+                  style: DashboardText.label(context),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

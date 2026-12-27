@@ -21,7 +21,11 @@ const _blockInset = 10.0;
 
 /// The proxies page stays mounted under the dashboard and filters by the same
 /// query, so the sheet searches on its own and hands the page's query back.
-Future<void> showProxiesSheet(BuildContext context, {String? groupName}) async {
+Future<void> showProxiesSheet(
+  BuildContext context, {
+  String? groupName,
+  bool search = false,
+}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   if (groupName != null) {
     final proxiesAction = container.read(proxiesActionProvider.notifier);
@@ -34,11 +38,106 @@ Future<void> showProxiesSheet(BuildContext context, {String? groupName}) async {
   final query = queryProvider(QueryTag.proxies);
   final pageQuery = container.read(query);
   container.read(query.notifier).value = '';
-  await showNestedSheet<void>(
-    context,
-    builder: (_) => const ProxiesView(picker: true),
+  try {
+    await showNestedSheet<void>(
+      context,
+      builder: (_) => ProxiesView(picker: true, openSearchOnStart: search),
+    );
+  } finally {
+    container.read(query.notifier).value = pageQuery;
+  }
+}
+
+/// The last group the user opened, or the first visible one. In global mode
+/// GLOBAL takes precedence. This is a picker, not a claim about every route.
+Group? dashboardGroup(WidgetRef ref) {
+  final groups = ref.watch(visibleGroupsStateProvider).value;
+  if (groups.isEmpty) return null;
+  final mode = ref.watch(
+    patchClashConfigProvider.select((config) => config.mode),
   );
-  container.read(query.notifier).value = pageQuery;
+  if (mode == Mode.global) return groups.first;
+  final preferred = ref.watch(
+    currentProfileProvider.select((p) => p?.currentGroupName),
+  );
+  return groups.getGroup(preferred ?? '') ?? groups.first;
+}
+
+class DashboardGroupLink extends ConsumerWidget {
+  const DashboardGroupLink({super.key, required this.group});
+  final Group group;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(selectedProxyNameProvider(group.name));
+    final hasName = name != null && name.isNotEmpty && name != group.name;
+    final scheme = context.colorScheme;
+    final desktop = DashboardDensityScope.of(context).isDesktop;
+    return Tooltip(
+      message: group.name,
+      child: PressSurface(
+        fill: desktop
+            ? (scheme.brightness == Brightness.dark
+                  ? const Color(0xDB1B3157)
+                  : const Color(0xDFFFFFFF))
+            : Colors.transparent,
+        shape: AppShape.all(13),
+        onPressed: () => showProxiesSheet(context, groupName: group.name),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: desktop ? 10 : 0,
+            vertical: 4,
+          ),
+          child: Row(
+            spacing: 8,
+            children: [
+              if (desktop)
+                GlyphIcon(AppGlyphs.proxies, size: 17, color: scheme.primary),
+              Expanded(
+                child: EmojiText(
+                  hasName ? name : group.name,
+                  style: DashboardText.rowTitle(context),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              _GroupDelay(group: group),
+              GlyphIcon(
+                AppGlyphs.chevronForward,
+                size: 15,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupDelay extends ConsumerWidget {
+  const _GroupDelay({required this.group});
+  final Group group;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final delay = ref.watch(
+      delayProvider(proxyName: group.name, testUrl: group.testUrl),
+    );
+    if (delay == null) return const SizedBox.shrink();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 82),
+      child: Text(
+        delay < 0 ? context.appLocalizations.timeout : '$delay ms',
+        style: DashboardText.label(
+          context,
+          color: context.colorScheme.delayColor(delay),
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
 }
 
 /// Drawn in the proportions of the proxies page's group header, always
@@ -211,7 +310,8 @@ class _GroupsEmpty extends ConsumerWidget {
 }
 
 class ProxyGroupsCard extends ConsumerWidget {
-  const ProxyGroupsCard({super.key});
+  const ProxyGroupsCard({super.key, this.dense = false});
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -222,9 +322,21 @@ class ProxyGroupsCard extends ConsumerWidget {
     final compact = density.isCompact;
     final scale = DashboardDensityScope.scaleOf(context);
     final groups = ref.watch(visibleGroupsStateProvider).value;
-    final padding = dashboardCardPadding(density);
-    final tileHeight = (compact ? 52 : 60) * scale;
-    final tileGap = compact ? 6.0 : 8.0;
+    final padding = dense
+        ? const EdgeInsets.fromLTRB(16, 14, 16, 6)
+        : dashboardCardPadding(density);
+    final tileHeight =
+        (dense
+            ? 42
+            : compact
+            ? 52
+            : 60) *
+        scale;
+    final tileGap = dense
+        ? 3.0
+        : compact
+        ? 6.0
+        : 8.0;
     return DashboardCard(
       semanticLabel: context.appLocalizations.proxyGroup,
       padding: padding.copyWith(bottom: 0),
@@ -232,28 +344,32 @@ class ProxyGroupsCard extends ConsumerWidget {
         builder: (context, constraints) {
           final tiles = _GroupTiles(
             groups: groups,
-            columns: _GroupTiles.columnsFor(
-              constraints.maxWidth,
-              scale: scale,
-              gap: tileGap,
-            ),
+            columns: dense
+                ? 1
+                : _GroupTiles.columnsFor(
+                    constraints.maxWidth,
+                    scale: scale,
+                    gap: tileGap,
+                  ),
             height: tileHeight,
             gap: tileGap,
-            iconSize: tileHeight - _blockInset * 2,
+            iconSize: tileHeight - (dense ? 14 : _blockInset * 2),
+            showDelay: dense,
             bottom: padding.bottom,
           );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _GroupsHeader(groups: groups, count: true),
+              _GroupsHeader(groups: groups, count: true, test: dense),
               if (groups.isEmpty)
                 const Expanded(child: _GroupsEmpty(fit: true))
               else ...[
                 SizedBox(
-                  height:
-                      connectionsTableTop(density, scale) -
-                      padding.top -
-                      DashboardCardHeader.height * scale,
+                  height: dense
+                      ? 8
+                      : connectionsTableTop(density, scale) -
+                            padding.top -
+                            DashboardCardHeader.height * scale,
                 ),
                 Expanded(child: tiles),
               ],
@@ -272,7 +388,12 @@ _FigureMetrics _figureMetricsOf(DashboardDensity density) => density.isCompact
     : (style: AppTextStyle.display, icon: 40);
 
 class _GroupsHeader extends StatelessWidget {
-  const _GroupsHeader({required this.groups, this.count = false});
+  const _GroupsHeader({
+    required this.groups,
+    this.count = false,
+    this.test = false,
+  });
+  final bool test;
 
   final List<Group> groups;
   final bool count;
@@ -294,6 +415,7 @@ class _GroupsHeader extends StatelessWidget {
         _TimeoutChip(groups: groups),
       ],
       trailing: [
+        if (test && groups.isNotEmpty) const _TestGroupButton(),
         if (!mobile)
           Transform.translate(
             offset: const Offset(8, 0),
@@ -306,6 +428,27 @@ class _GroupsHeader extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _TestGroupButton extends ConsumerWidget {
+  const _TestGroupButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final group = dashboardGroup(ref);
+    if (group == null) return const SizedBox.shrink();
+    final testing = ref.watch(
+      delayTestingGroupsProvider.select((names) => names.contains(group.name)),
+    );
+    if (testing) return const ActivityIndicator(size: 16);
+    return DashboardIconButton(
+      glyph: AppGlyphs.bolt,
+      tooltip: '${context.appLocalizations.delayTest} · ${group.name}',
+      onPressed: () => ref
+          .read(proxiesActionProvider.notifier)
+          .delayTestPageGroup(group.name, matchSearch: false),
     );
   }
 }
@@ -418,6 +561,7 @@ class _GroupTiles extends StatelessWidget {
     required this.height,
     required this.gap,
     required this.iconSize,
+    required this.showDelay,
     required this.bottom,
   });
 
@@ -426,6 +570,7 @@ class _GroupTiles extends StatelessWidget {
   final double height;
   final double gap;
   final double iconSize;
+  final bool showDelay;
   final double bottom;
 
   static const _minTileWidth = 172.0;
@@ -455,6 +600,7 @@ class _GroupTiles extends StatelessWidget {
           itemBuilder: (context, index) => _GroupTile(
             group: groups[index],
             iconSize: iconSize,
+            showDelay: showDelay,
             onTap: () =>
                 showProxiesSheet(context, groupName: groups[index].name),
           ),
@@ -469,17 +615,19 @@ class _GroupTile extends StatelessWidget {
   const _GroupTile({
     required this.group,
     required this.iconSize,
+    required this.showDelay,
     required this.onTap,
   });
 
   final Group group;
   final double iconSize;
+  final bool showDelay;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return DashboardBlock(
-      radius: DashboardCorner.block,
+      radius: showDelay ? 13 : DashboardCorner.block,
       padding: const EdgeInsetsDirectional.fromSTEB(_blockInset, 0, 14, 0),
       onTap: onTap,
       semanticLabel: group.name,
@@ -506,6 +654,7 @@ class _GroupTile extends StatelessWidget {
               ],
             ),
           ),
+          if (showDelay) _GroupDelay(group: group),
         ],
       ),
     );

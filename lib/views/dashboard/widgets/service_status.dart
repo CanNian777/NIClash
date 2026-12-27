@@ -114,7 +114,8 @@ class _ServiceView {
 }
 
 class ServiceStatusCard extends ConsumerStatefulWidget {
-  const ServiceStatusCard({super.key, this.columns = 2});
+  const ServiceStatusCard({super.key, this.columns = 2, this.inline = false});
+  final bool inline;
 
   final int columns;
 
@@ -194,6 +195,26 @@ class _ServiceStatusCardState extends ConsumerState<ServiceStatusCard> {
           )
         : null;
     Future<void> openSheet() => showServiceStatusSheet(context);
+    if (widget.inline) {
+      final ready =
+          services.isNotEmpty && services.every((s) => s.check != null);
+      final scheme = context.colorScheme;
+      return DashboardStatusAction(
+        glyph: AppGlyphs.radar,
+        label: problems > 0
+            ? appLocalizations.serviceAbnormalCount(problems)
+            : ready
+            ? appLocalizations.serviceAllAvailable
+            : appLocalizations.serviceStatus,
+        tooltip: appLocalizations.serviceStatus,
+        color: problems > 0
+            ? scheme.warning
+            : ready
+            ? scheme.success
+            : scheme.onSurfaceVariant,
+        onPressed: openSheet,
+      );
+    }
     final scale = DashboardDensityScope.scaleOf(context);
     final grid = _ServiceGrid(
       services: services,
