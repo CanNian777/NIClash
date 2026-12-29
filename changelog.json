@@ -2,6 +2,54 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.0.18",
+      "tag": "v1.0.18",
+      "date": "2026-12-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "nian-themed-connection-states",
+              "scope": "dashboard",
+              "text": "Distinguish Start and Stop with icons and labels in the selected theme color, with a solid button and pulse once the connection is confirmed"
+            },
+            {
+              "id": "android-inline-mode-picker",
+              "scope": "android",
+              "text": "Group the mode picker with the connection card when they are adjacent and preserve custom dashboard layouts"
+            },
+            {
+              "id": "windows-contextual-sidebar",
+              "scope": "windows",
+              "text": "Hide duplicate connection controls, traffic and mode indicators on the dashboard while keeping shortcuts on other pages"
+            },
+            {
+              "id": "collapsed-group-latency",
+              "scope": "proxies",
+              "text": "Show the selected node's latency or the number of nodes on collapsed groups"
+            },
+            {
+              "id": "nian-navigation-and-illustrations",
+              "scope": "ui",
+              "text": "Bring Nian to navigation, profile import, empty search results, backup, update cards and the interactive theme preview"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "dashboard-hide-stale-connection-timer",
+              "scope": "dashboard",
+              "text": "Hide the elapsed connection time if the Core disconnects before the running state resets"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.0.17",
       "tag": "v1.0.17",
       "date": "2026-12-28",

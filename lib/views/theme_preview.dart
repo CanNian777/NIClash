@@ -6,7 +6,6 @@ import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart';
 
 class PreviewChoice<T> {
   const PreviewChoice({
@@ -190,6 +189,11 @@ class _ThemeLivePreviewState extends ConsumerState<ThemeLivePreview>
       alignment: Alignment.center,
       decoration: ShapeDecoration(
         color: context.raisedSurfaceLevel.colorOf(context.colorScheme),
+        image: DecorationImage(
+          image: NianBackdrop.image(brightness == Brightness.dark),
+          fit: BoxFit.cover,
+          opacity: .56,
+        ),
         shape: AppShape.xxl,
       ),
       child: SizedBox(
@@ -288,6 +292,31 @@ class MiniScreen extends StatelessWidget {
         return Stack(
           children: [
             sketch,
+            for (final page in _pageFrames(
+              selected,
+              previous,
+              progress,
+              tabAnimation,
+            ))
+              Positioned(
+                left: (page.offset * geometry.size.width) + geometry.unit * 10,
+                top: geometry.margin + geometry.unit * 3.1,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: page.opacity,
+                    child: switch (_MiniPage.values[page.index %
+                        destinationCount]) {
+                      _MiniPage.dashboard => NianSection.flight.art(
+                        geometry.unit * 7.9,
+                      ),
+                      _MiniPage.tools => NianSection.tools.art(
+                        geometry.unit * 4.3,
+                      ),
+                      _ => const SizedBox.shrink(),
+                    },
+                  ),
+                ),
+              ),
             Positioned.fromRect(
               rect: geometry.bar,
               child: Row(
@@ -344,6 +373,25 @@ class _DiagonalClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_DiagonalClipper oldClipper) => false;
+}
+
+/// Place the painted page and its illustration together during tab changes.
+Iterable<({int index, double offset, double opacity})> _pageFrames(
+  int selected,
+  int? previous,
+  double progress,
+  TabAnimation animation,
+) sync* {
+  if (previous == null) {
+    yield (index: selected, offset: 0.0, opacity: 1.0);
+  } else if (animation == TabAnimation.fade) {
+    yield (index: previous, offset: 0.0, opacity: 1 - progress);
+    yield (index: selected, offset: 0.0, opacity: progress);
+  } else {
+    final direction = previous > selected ? -1.0 : 1.0;
+    yield (index: previous, offset: -direction * progress, opacity: 1.0);
+    yield (index: selected, offset: direction * (1 - progress), opacity: 1.0);
+  }
 }
 
 class _MiniGeometry {
@@ -445,33 +493,18 @@ class _MiniScreenPainter extends CustomPainter {
     );
     canvas.save();
     canvas.clipRect(Offset.zero & size, doAntiAlias: false);
-    final previous = this.previous;
-    if (previous == null) {
-      _paintPage(canvas, geometry, selected, 0, blur: blur);
-    } else if (tabAnimation == TabAnimation.fade) {
+    for (final page in _pageFrames(
+      selected,
+      previous,
+      progress,
+      tabAnimation,
+    )) {
       _paintPage(
         canvas,
         geometry,
-        previous,
-        0,
-        opacity: 1 - progress,
-        blur: blur,
-      );
-      _paintPage(canvas, geometry, selected, 0, opacity: progress, blur: blur);
-    } else {
-      final direction = previous > selected ? -1 : 1;
-      _paintPage(
-        canvas,
-        geometry,
-        previous,
-        -direction * size.width * progress,
-        blur: blur,
-      );
-      _paintPage(
-        canvas,
-        geometry,
-        selected,
-        direction * size.width * (1 - progress),
+        page.index,
+        size.width * page.offset,
+        opacity: page.opacity,
         blur: blur,
       );
     }
@@ -718,78 +751,48 @@ class _PageSketch {
 
   void _dashboard(double top) {
     var y = top;
-    final status = _rect(0, y, width, 6.2);
-    final buttonX = width - 3;
-    final buttonY = y + 3.1;
-    _block(status, card);
-    canvas
-      ..save()
-      ..clipPath(_shape(5).getOuterPath(status))
-      ..drawCircle(
-        _rect(buttonX, buttonY, 0, 0).topLeft,
-        unit * 4.6,
-        Paint()
-          ..color = colorScheme.primary.withValues(alpha: 0.1)
-          ..maskFilter = blur,
-      )
-      ..restore();
-    _dot(buttonX, buttonY, 1.8, colorScheme.primary);
-    for (final dx in [-0.675, 0.325]) {
-      _pill(buttonX + dx, buttonY - 0.6, 0.35, 1.2, colorScheme.onPrimary);
+    _block(_rect(0, y, width, 13.8), card);
+    _block(_rect(0, y, width, 8.8), colorScheme.primary.withValues(alpha: .11));
+    _pill(1.3, y + 1.4, 4.9, .9, text);
+    _pill(2, y + 2.9, 3.3, .55, line);
+    _dot(3.7, y + 5.9, 1.8, colorScheme.primary);
+    for (final dx in [-.65, .3]) {
+      _pill(3.7 + dx, y + 5.3, .35, 1.2, colorScheme.onPrimary);
     }
-    _pill(1, y + 0.9, 3, 0.7, line);
-    _dot(1.9, y + 3, 0.9, inset);
-    _pill(3.5, y + 2.3, 5, 0.9, text);
-    _pill(3.5, y + 3.5, 2.4, 0.7, inset);
-    _pill(1, y + 4.8, 2.4, 0.7, line);
-    _pill(4.6, y + 4.8, 3.6, 0.7, line);
-    y += 6.2 + _gap;
-
-    _block(_rect(0, y, width, 5.8), card);
-    _pill(1, y + 0.9, 4.5, 0.7, line);
-    final tileWidth = (width - 2.6) / 2;
-    for (var i = 0; i < 2; i++) {
-      final x = 1 + i * (tileWidth + 0.6);
-      final tile = _rect(x, y + 2.1, tileWidth, 2.9);
-      _block(tile, inset, extent: 2.9);
-      _pill(x + 0.6, y + 2.65, 2.4, 0.7, line);
-      _speedGraph(
-        tile,
-        phase: i * 1.7,
-        color: i == 0
-            ? colorScheme.primary.withValues(alpha: 0.5)
-            : colorScheme.primary,
-      );
-    }
-    y += 5.8 + _gap;
-
-    _block(_rect(0, y, width, 4.4), card);
-    _pill(1, y + 0.9, 4, 0.7, line);
+    _pill(1, y + 9.5, 4, .65, text);
+    _pill(width - 4, y + 9.5, 3, .65, line);
     final segment = (width - 2.6) / 3;
     for (var i = 0; i < 3; i++) {
-      final x = 1 + i * (segment + 0.3);
-      _pill(x, y + 2.1, segment, 1.6, i == 0 ? colorScheme.primary : inset);
-      _dot(
-        x + segment / 2,
-        y + 2.9,
-        0.3,
+      final x = 1 + i * (segment + .3);
+      _pill(x, y + 11.1, segment, 1.8, i == 0 ? colorScheme.primary : inset);
+      _pill(
+        x + 1.2,
+        y + 11.8,
+        segment - 2.4,
+        .4,
         i == 0 ? colorScheme.onPrimary : line,
       );
     }
-    y += 4.4 + _gap;
-
-    _block(_rect(0, y, width, 3), card);
-    _dot(1.9, y + 1.5, 0.9, colorScheme.primary);
-    _pill(3.4, y + 1.1, 2.4, 0.8, line);
-    _pill(width - 3.6, y + 0.8, 2.6, 1.4, colorScheme.primary);
-    _dot(width - 1.7, y + 1.5, 0.55, colorScheme.onPrimary);
-    y += 3 + _gap;
-
-    for (var i = 0; i < 3; i++) {
-      _block(_rect(0, y, width, 4.5), card);
-      _pill(1, y + 0.9, 3.5 + i % 2, 0.7, line);
-      y += 4.5 + _gap;
-    }
+    y += 13.8 + _gap;
+    _block(_rect(0, y, width, 6.5), card);
+    _pill(1, y + .85, 4.5, .7, line);
+    _pill(1, y + 2.1, 4, .85, text);
+    _pill(width / 2, y + 2.1, 3.8, .85, text);
+    _speedGraph(
+      _rect(1, y + 3.1, width - 2, 2.6),
+      phase: 0,
+      color: colorScheme.primary,
+    );
+    _speedGraph(
+      _rect(1, y + 3.9, width - 2, 2.2),
+      phase: 2,
+      color: colorScheme.tertiary,
+    );
+    y += 6.5 + _gap;
+    _block(_rect(0, y, width, 4.2), card);
+    _pill(1, y + .9, 6, .75, text);
+    _pill(1, y + 2.6, width - 2, .46, faint);
+    _pill(1, y + 2.6, width * .62, .46, colorScheme.primary);
   }
 
   void _speedGraph(Rect tile, {required double phase, required Color color}) {
@@ -867,7 +870,10 @@ class _PageSketch {
 
   void _tools(double top) {
     const rowHeight = 2.4;
-    var y = top;
+    _block(_rect(0, top, width, 5), card);
+    _pill(1.2, top + 1.6, 5, .8, text);
+    _pill(1.2, top + 3, 3, .5, line);
+    var y = top + 5 + _gap;
     for (final rows in [4, 7]) {
       _pill(0.8, y + 0.2, 1.6 + rows * 0.15, 0.5, faint);
       y += 1.3;

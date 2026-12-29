@@ -38,6 +38,7 @@ Future<void> importProfileFromLink(BuildContext context, WidgetRef ref) async {
   final appLocalizations = context.appLocalizations;
   final res = await showNamedUrlsForm(
     context,
+    section: NianSection.envelope,
     title: appLocalizations.importFromLink,
     urlLabel: appLocalizations.link,
     batchTip: appLocalizations.batchLinkInputTip,

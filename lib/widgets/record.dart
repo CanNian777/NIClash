@@ -350,11 +350,26 @@ class InsetWell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
+    final dark = colorScheme.brightness == Brightness.dark;
+    final swatches = dark
+        ? const [
+            Color(0xFF81CCFF),
+            Color(0xFFBCACFF),
+            Color(0xFF6FE3D4),
+            Color(0xFFFFABC6),
+          ]
+        : const [
+            Color(0xFF195BBD),
+            Color(0xFF6B48BA),
+            Color(0xFF00786C),
+            Color(0xFFB32E65),
+          ];
+    final accent = swatches[(label.runes.firstOrNull ?? 0) % swatches.length];
     return SizedBox.square(
       dimension: size,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          color: SurfaceLevel.inset.colorOf(colorScheme),
+          color: accent.withValues(alpha: dark ? .19 : .11),
           shape: AppShape.all(AppCorner.fit(size)),
         ),
         child: Padding(
@@ -364,7 +379,7 @@ class InsetWell extends StatelessWidget {
             child: Text(
               label,
               maxLines: 1,
-              style: style.copyWith(color: colorScheme.onSurfaceVariant),
+              style: style.copyWith(color: accent),
             ),
           ),
         ),

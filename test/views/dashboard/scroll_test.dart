@@ -94,6 +94,7 @@ void main() {
     expect(ticking(first), isFalse);
     expect(ticking(last), isTrue);
 
+    container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
     container.read(runTimeProvider.notifier).value = 3723000;
     await tester.pump();
     position.jumpTo(0);
@@ -102,6 +103,9 @@ void main() {
     expect(ticking(first), isTrue);
     expect(find.text('01:02:03'), findsOneWidget);
 
+    container.read(coreStatusProvider.notifier).value = CoreStatus.disconnected;
+    await tester.pump();
+    expect(find.text('01:02:03'), findsNothing);
     await teardown(tester);
   });
 

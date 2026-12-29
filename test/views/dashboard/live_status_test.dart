@@ -236,6 +236,10 @@ void main() {
     await settle(tester);
 
     expect(front('Install update'), findsOneWidget);
+    expect(
+      find.image(const AssetImage('assets/images/nian/flight.webp')),
+      findsOneWidget,
+    );
     expect(find.text('0.9.3'), findsOneWidget);
   });
 
@@ -477,12 +481,12 @@ void main() {
   });
 
   group('a separate core', () {
-    testWidgets('alone shrinks the button to a check that opens its card', (
+    testWidgets('alone shrinks the button to a CPU icon that opens its card', (
       tester,
     ) async {
       await pumpButton(tester, separateCore: true);
 
-      expect(find.byGlyph(AppGlyphs.check), findsOneWidget);
+      expect(find.byGlyph(AppGlyphs.cpu), findsOneWidget);
 
       await open(tester);
 
@@ -543,7 +547,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(step);
       expect(badge('Connecting…'), findsNothing);
-      expect(find.byGlyph(AppGlyphs.check), findsOneWidget);
+      expect(find.byGlyph(AppGlyphs.cpu), findsOneWidget);
     });
 
     testWidgets('an open deck shows a fast restart for the minimum', (

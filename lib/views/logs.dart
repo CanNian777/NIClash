@@ -156,6 +156,7 @@ class _LogsViewState extends ConsumerState<LogsView>
               keywords: _filters.keywords,
               menuItems: _buildMenuItems(context, logLevel),
               searchState: AppBarSearchState(onSearch: _listController.search),
+              section: NianSection.requests,
               title: context.appLocalizations.logs,
               body: body!,
             );
@@ -174,11 +175,13 @@ class _LogsViewState extends ConsumerState<LogsView>
         final logs = _filters.apply(state.list);
         return NullStatusSwitcher(
           isEmpty: logs.isEmpty,
-          isSearching: state.isSearching || _filters.isFiltering,
-          nullStatus: NullStatus(
-            illustration: NullStatusIllustration.logs,
-            label: appLocalizations.nullTip(appLocalizations.logs),
-          ),
+          nullStatus: state.isSearching || _filters.isFiltering
+              ? NianEmpty.search(context)
+              : NianEmpty(
+                  section: NianSection.lookout,
+                  illustration: NullStatusIllustration.logs,
+                  label: appLocalizations.nullTip(appLocalizations.logs),
+                ),
           child: _buildList(context, state, logs),
         );
       },

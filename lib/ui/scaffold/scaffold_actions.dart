@@ -236,11 +236,18 @@ class BaseScaffold extends StatelessWidget {
   final String title;
   final Widget body;
 
-  const BaseScaffold({super.key, required this.title, required this.body});
+  final NianSection? section;
+
+  const BaseScaffold({
+    super.key,
+    required this.title,
+    required this.body,
+    this.section,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(body: body, title: title);
+    return Scaffold(body: body, title: title, section: section);
   }
 }
 

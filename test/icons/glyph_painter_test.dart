@@ -10,6 +10,11 @@ const _scale = 3;
 const _side = 24 * _scale;
 
 final _glyphs = {
+  'paperPlane': AppGlyphs.paperPlane,
+  'orbit': AppGlyphs.orbit,
+  'cloudPulse': AppGlyphs.cloudPulse,
+  'skyFolder': AppGlyphs.skyFolder,
+  'skyKit': AppGlyphs.skyKit,
   'dashboard': AppGlyphs.dashboard,
   'proxies': AppGlyphs.proxies,
   'profiles': AppGlyphs.profiles,

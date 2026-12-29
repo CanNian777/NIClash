@@ -6,6 +6,7 @@ import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import 'tokens.dart';
+import 'nian.dart';
 
 /// Atmospheric blurred light backdrop inspired by iOS 26 Liquid Glass wallpapers.
 class AetherAtmosphereBackground extends StatelessWidget {
@@ -108,6 +109,7 @@ class AetherGlassCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.active = false,
     this.elevated = false,
+    this.sky = false,
     this.tintColor,
     this.onTap,
     this.semanticLabel,
@@ -119,6 +121,7 @@ class AetherGlassCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final bool active;
   final bool elevated;
+  final bool sky;
   final Color? tintColor;
   final VoidCallback? onTap;
   final String? semanticLabel;
@@ -158,6 +161,15 @@ class AetherGlassCard extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: shape,
         shadows: elevated ? palette.floatingShadows : palette.cardShadows,
+        // Keep the focus and press subtree intact when selection changes.
+        image: sky
+            ? DecorationImage(
+                image: NianBackdrop.image(palette.isDark),
+                alignment: Alignment.centerRight,
+                fit: BoxFit.cover,
+                opacity: active ? .22 : .16,
+              )
+            : null,
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,

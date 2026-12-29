@@ -51,6 +51,7 @@ class AboutView extends ConsumerWidget {
     final badgeRowHeight = _GlyphBadge.rowHeightOf(context);
     return Scaffold(
       isLoading: isLoading,
+      section: NianSection.tools,
       title: appLocalizations.about,
       body: ListView(
         padding: context.listInsets.page().copyWith(
@@ -167,40 +168,53 @@ class _AboutHero extends StatelessWidget {
       child: AetherGlassCard(
         radius: AetherRadius.hero,
         elevated: true,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        padding: EdgeInsets.zero,
         child: Column(
           children: [
-            _DeveloperModeDetector(
-              onEnterDeveloperMode: onEnterDeveloperMode,
-              child: Container(
-                width: _logoSize,
-                height: _logoSize,
-                decoration: ShapeDecoration(
-                  shape: AppShape.all(24),
-                  shadows: [
-                    BoxShadow(
-                      color: colorScheme.primary.withValues(alpha: 0.36),
-                      blurRadius: 28,
-                      offset: const Offset(0, 10),
-                      spreadRadius: -6,
+            SizedBox(
+              width: double.infinity,
+              child: NianBackdrop(
+                panel: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 22),
+                  child: Center(
+                    child: _DeveloperModeDetector(
+                      onEnterDeveloperMode: onEnterDeveloperMode,
+                      child: Container(
+                        width: _logoSize,
+                        height: _logoSize,
+                        decoration: ShapeDecoration(
+                          shape: AppShape.all(24),
+                          shadows: [
+                            BoxShadow(
+                              color: colorScheme.primary.withValues(
+                                alpha: 0.36,
+                              ),
+                              blurRadius: 28,
+                              offset: const Offset(0, 10),
+                              spreadRadius: -6,
+                            ),
+                          ],
+                        ),
+                        child: ClipPath(
+                          clipper: ShapeBorderClipper(
+                            shape: AppShape.all(24),
+                            textDirection: Directionality.of(context),
+                          ),
+                          child: Image.asset(
+                            'assets/images/icon.png',
+                            width: _logoSize,
+                            height: _logoSize,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-                child: ClipPath(
-                  clipper: ShapeBorderClipper(
-                    shape: AppShape.all(24),
-                    textDirection: Directionality.of(context),
-                  ),
-                  child: Image.asset(
-                    'assets/images/icon.png',
-                    width: _logoSize,
-                    height: _logoSize,
-                    fit: BoxFit.cover,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Text(
               appName,
               style: AppTextStyle.title1.of(context, emphasized: true),
@@ -217,11 +231,6 @@ class _AboutHero extends StatelessWidget {
                   foregroundColor: colorScheme.onPrimary,
                 ),
                 _Pill(
-                  label: 'Liquid Glass',
-                  color: colorScheme.primary.withValues(alpha: 0.14),
-                  foregroundColor: colorScheme.primary,
-                ),
-                _Pill(
                   label: 'GPL-3.0',
                   color: AetherGlassPalette.of(context).insetFill,
                   foregroundColor: colorScheme.onSurfaceVariant,
@@ -231,12 +240,18 @@ class _AboutHero extends StatelessWidget {
             const SizedBox(height: 14),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Text(
-                appLocalizations.desc,
-                textAlign: TextAlign.center,
-                style: AppTextStyle.subheadline
-                    .of(context)
-                    .copyWith(color: colorScheme.onSurfaceVariant, height: 1.5),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Text(
+                  appLocalizations.desc,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyle.subheadline
+                      .of(context)
+                      .copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        height: 1.5,
+                      ),
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -246,6 +261,7 @@ class _AboutHero extends StatelessWidget {
               label: appLocalizations.checkUpdate,
               onPressed: isCheckingUpdate ? null : onCheckUpdate,
             ),
+            const SizedBox(height: 24),
           ],
         ),
       ),

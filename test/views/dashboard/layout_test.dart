@@ -238,7 +238,13 @@ void main() {
         (Size(412, 915), 2.0, SupportPlatform.Android),
       ]) {
         await pumpDashboard(tester, size, platform: platform, textScale: scale);
-        expect(find.byType(DashboardGroupLink), findsOneWidget);
+        final showsGroupList =
+            find.byType(ProxyGroupsCard).evaluate().isNotEmpty &&
+            platform == SupportPlatform.Windows;
+        expect(
+          find.byType(DashboardGroupLink),
+          showsGroupList ? findsNothing : findsOneWidget,
+        );
         expect(
           tester.takeException(),
           isNull,

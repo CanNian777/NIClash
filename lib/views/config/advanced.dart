@@ -74,6 +74,7 @@ class AdvancedConfigView extends ConsumerWidget {
       ),
     ];
     return Scaffold(
+      section: NianSection.tools,
       title: appLocalizations.advancedConfig,
       isLoading: ref.watch(loadingProvider(LoadingTag.mitm)),
       body: ListView(

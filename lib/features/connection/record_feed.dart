@@ -161,8 +161,9 @@ class _RecordFeedViewState<T> extends State<RecordFeedView<T>> {
   Widget build(BuildContext context) {
     final list = NullStatusSwitcher(
       isEmpty: widget.isEmpty,
-      isSearching: widget.isSearching,
-      nullStatus: widget.nullStatus,
+      nullStatus: widget.isSearching
+          ? NianEmpty.search(context)
+          : widget.nullStatus,
       child: FloatingScrollbar(
         controller: widget.controller,
         hintBuilder: (fraction) => widget.timeAt(fraction)?.showFull ?? '',

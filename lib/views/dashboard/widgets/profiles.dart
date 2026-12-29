@@ -136,6 +136,29 @@ class ProfilesCard extends ConsumerWidget {
         ],
       );
     }
+    if (mobile && profile == null) {
+      return DashboardCard(
+        semanticLabel: appLocalizations.addProfile,
+        onTap: () => _openProfile(context, null),
+        child: Row(
+          spacing: 12,
+          children: [
+            NianSection.envelope.art(58),
+            Expanded(
+              child: Text(
+                appLocalizations.addProfile,
+                style: AppTextStyle.headline.of(context, emphasized: true),
+              ),
+            ),
+            GlyphIcon(
+              AppGlyphs.chevronForward,
+              color: context.colorScheme.primary,
+              size: 18,
+            ),
+          ],
+        ),
+      );
+    }
     final nameRow = Row(
       children: [
         Flexible(
@@ -426,15 +449,7 @@ class _UsageMeter extends StatelessWidget {
         SizedBox(height: gap),
         AetherGlassProgressBar(
           value: usage.share,
-          gradient: usage.share >= _nearlyUsedShare
-              ? null
-              : const LinearGradient(
-                  colors: [
-                    Color(0xFF18C9ED),
-                    Color(0xFF3495FF),
-                    Color(0xFF9671FA),
-                  ],
-                ),
+          gradient: usage.share >= _nearlyUsedShare ? null : nianMeterGradient,
           color: usage.share >= _nearlyUsedShare
               ? DashboardColors.of(context).warn
               : context.colorScheme.primary,

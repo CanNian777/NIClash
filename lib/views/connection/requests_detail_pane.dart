@@ -54,9 +54,8 @@ class RequestsDetailPane extends StatelessWidget {
               rows: rows,
               title: detailTitle,
             ),
-          RequestsSegment.connections => NullStatus(
+          RequestsSegment.connections => _EmptySelection(
             key: const ValueKey(RequestsSegment.connections),
-            illustration: NullStatusIllustration.connections,
             label: appLocalizations.selectConnection,
             description: appLocalizations.selectConnectionHint,
           ),
@@ -67,9 +66,8 @@ class RequestsDetailPane extends StatelessWidget {
             showsConnection: true,
             onOpenConnection: onOpenConnection,
           ),
-          RequestsSegment.http => NullStatus(
+          RequestsSegment.http => _EmptySelection(
             key: const ValueKey(RequestsSegment.http),
-            illustration: NullStatusIllustration.requests,
             label: appLocalizations.selectHttpRequest,
             description: appLocalizations.selectHttpRequestHint,
           ),
@@ -78,9 +76,8 @@ class RequestsDetailPane extends StatelessWidget {
             dnsQuery: dnsQuery,
             onOpenConnection: onOpenConnection,
           ),
-          RequestsSegment.dns => NullStatus(
+          RequestsSegment.dns => _EmptySelection(
             key: const ValueKey(RequestsSegment.dns),
-            illustration: NullStatusIllustration.dns,
             label: appLocalizations.selectDnsQuery,
             description: appLocalizations.selectDnsQueryHint,
           ),
@@ -121,6 +118,36 @@ class _DetailCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _EmptySelection extends StatelessWidget {
+  const _EmptySelection({
+    super.key,
+    required this.label,
+    required this.description,
+  });
+
+  final String label;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AetherGlassPalette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [palette.cardGradientTop, palette.canvasBase],
+        ),
+      ),
+      child: NianEmpty(
+        section: NianSection.requests,
+        label: label,
+        description: description,
       ),
     );
   }

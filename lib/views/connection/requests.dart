@@ -8,6 +8,7 @@ import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -675,6 +676,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       backgroundColor: widget.scrollController == null
           ? Colors.transparent
           : null,
+      section: widget.scrollController == null ? NianSection.requests : null,
       title: PageLabel.requests.label,
       searchState: AppBarSearchState(onSearch: _search),
       header: split ? null : header,
@@ -752,11 +754,19 @@ class _RequestsViewState extends ConsumerState<RequestsView>
                 (
                   value: RequestsSegment.connections,
                   label: context.appLocalizations.connections,
-                  glyph: null,
+                  glyph: AppGlyphs.connections,
                 ),
                 if (showsHttp)
-                  (value: RequestsSegment.http, label: 'HTTP', glyph: null),
-                (value: RequestsSegment.dns, label: 'DNS', glyph: null),
+                  (
+                    value: RequestsSegment.http,
+                    label: 'HTTP',
+                    glyph: AppGlyphs.exchanges,
+                  ),
+                (
+                  value: RequestsSegment.dns,
+                  label: 'DNS',
+                  glyph: AppGlyphs.dns,
+                ),
               ],
               value: _segment,
               onChanged: _setSegment,

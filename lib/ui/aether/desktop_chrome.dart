@@ -1,12 +1,17 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+bool _dashboardIsVisible(WidgetRef ref) => ref.watch(
+  shownPageLabelProvider.select((page) => page == PageLabel.dashboard),
+);
 
 const aetherSidebarCompactWidth = 56.0;
 const aetherSidebarExpandedWidth = 220.0;
@@ -28,14 +33,14 @@ class AetherSidebarBrandHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isStart = ref.watch(isStartProvider);
+    // Keep the navigation targets fixed when switching pages.
+    final dashboard = _dashboardIsVisible(ref);
+    final isStart = !dashboard && ref.watch(isStartProvider);
     final suspended = isStart && ref.watch(suspendProvider);
     final scheme = context.colorScheme;
     final palette = AetherGlassPalette.of(context, active: isStart);
-    final statusColor = suspended
-        ? scheme.warning
-        : isStart
-        ? scheme.success
+    final statusColor = isStart && !suspended
+        ? scheme.primary
         : scheme.onSurfaceVariant.withValues(alpha: 0.45);
     final statusText = suspended
         ? context.appLocalizations.suspended
@@ -101,45 +106,56 @@ class AetherSidebarBrandHeader extends ConsumerWidget {
                     Expanded(
                       child: Opacity(
                         opacity: labelOpacity,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: [
-                            Text(
-                              appName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyle.callout.of(
-                                context,
-                                emphasized: true,
-                              ),
-                            ),
-                            Row(
-                              spacing: 5,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: SizedBox(
+                            width: innerExpandedWidth - avatarSize - 10,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 2,
                               children: [
-                                DecoratedBox(
-                                  decoration: ShapeDecoration(
-                                    color: statusColor,
-                                    shape: AppShape.circle,
-                                  ),
-                                  child: const SizedBox.square(dimension: 6),
+                                Text(
+                                  appName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      (dashboard
+                                              ? AppTextStyle.headline
+                                              : AppTextStyle.callout)
+                                          .of(context, emphasized: true),
                                 ),
-                                Expanded(
-                                  child: Text(
-                                    statusText,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyle.caption2
-                                        .of(context, emphasized: true)
-                                        .copyWith(
-                                          color: scheme.onSurfaceVariant,
+                                if (!dashboard)
+                                  Row(
+                                    spacing: 5,
+                                    children: [
+                                      DecoratedBox(
+                                        decoration: ShapeDecoration(
+                                          color: statusColor,
+                                          shape: AppShape.circle,
                                         ),
+                                        child: const SizedBox.square(
+                                          dimension: 6,
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          statusText,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTextStyle.caption2
+                                              .of(context, emphasized: true)
+                                              .copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -154,6 +170,57 @@ class AetherSidebarBrandHeader extends ConsumerWidget {
   }
 }
 
+/// Keep the same navigation hit targets while the sidebar expands. The
+/// illustration uses only spare room below the last destination.
+class NianSidebarPane extends ConsumerWidget {
+  const NianSidebarPane({
+    super.key,
+    required this.progress,
+    required this.itemCount,
+    required this.child,
+  });
+  final double progress;
+  final int itemCount;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(shownPageLabelProvider);
+    final showFlight =
+        page == PageLabel.proxies ||
+        (page == PageLabel.profiles &&
+            ref.watch(
+              profilesProvider.select((profiles) => profiles.isNotEmpty),
+            ));
+    final text = MediaQuery.textScalerOf(
+      context,
+    ).scale(AppTextStyle.subheadline.size);
+    final minimum = (itemCount + 1) * (44 + text) + 48;
+    final reveal = ((progress - .5) * 2).clamp(0.0, 1.0);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final space = (box.maxHeight - minimum).clamp(0.0, 156.0);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: child),
+            if (showFlight && reveal > 0 && space >= 96)
+              IgnorePointer(
+                child: Opacity(
+                  opacity: reveal,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: NianSection.flight.art((space - 14) * reveal),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Bottom live telemetry & one-tap power dock inside the floating sidebar.
 class AetherSidebarTelemetryDock extends ConsumerWidget {
   const AetherSidebarTelemetryDock({super.key, required this.progress});
@@ -163,6 +230,8 @@ class AetherSidebarTelemetryDock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The dashboard already owns both the main toggle and the speed graph.
+    if (_dashboardIsVisible(ref)) return const SizedBox.shrink();
     final hasProfile = ref.watch(
       profilesProvider.select((state) => state.isNotEmpty),
     );
@@ -345,10 +414,14 @@ class AetherWindowBrandTitle extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isStart = ref.watch(isStartProvider);
-    final mode = ref.watch(
-      patchClashConfigProvider.select((state) => state.mode),
-    );
+    final isStart = ref.watch(isStartProvider) && !ref.watch(suspendProvider);
+    final dashboard = _dashboardIsVisible(ref);
+    final expanded =
+        canExpandSidebar(ref.watch(viewModeProvider)) &&
+        ref.watch(appSettingProvider.select((s) => s.sidebarExpanded));
+    final mode = dashboard
+        ? null
+        : ref.watch(patchClashConfigProvider.select((state) => state.mode));
     final scheme = context.colorScheme;
     final palette = AetherGlassPalette.of(context, active: isStart);
     return LayoutBuilder(
@@ -360,26 +433,28 @@ class AetherWindowBrandTitle extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
             children: [
-              ClipPath(
-                clipper: ShapeBorderClipper(
-                  shape: AppShape.all(5),
-                  textDirection: Directionality.of(context),
+              if (!expanded) ...[
+                ClipPath(
+                  clipper: ShapeBorderClipper(
+                    shape: AppShape.all(5),
+                    textDirection: Directionality.of(context),
+                  ),
+                  child: Image.asset(
+                    'assets/images/icon.png',
+                    width: 18,
+                    height: 18,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.medium,
+                  ),
                 ),
-                child: Image.asset(
-                  'assets/images/icon.png',
-                  width: 18,
-                  height: 18,
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.medium,
+                Text(
+                  appName,
+                  style: AppTextStyle.footnote
+                      .of(context, emphasized: true)
+                      .copyWith(color: scheme.onSurface),
                 ),
-              ),
-              Text(
-                appName,
-                style: AppTextStyle.footnote
-                    .of(context, emphasized: true)
-                    .copyWith(color: scheme.onSurface),
-              ),
-              if (showModePill)
+              ],
+              if (showModePill && mode != null)
                 DecoratedBox(
                   decoration: ShapeDecoration(
                     color: isStart
@@ -401,7 +476,7 @@ class AetherWindowBrandTitle extends ConsumerWidget {
                         DecoratedBox(
                           decoration: ShapeDecoration(
                             color: isStart
-                                ? scheme.success
+                                ? scheme.primary
                                 : scheme.onSurfaceVariant.withValues(
                                     alpha: 0.5,
                                   ),

@@ -417,6 +417,7 @@ class _AccessViewState extends ConsumerState<AccessView>
         searchState: AppBarSearchState(onSearch: _onSearch),
         searchActions: [?selectAllAction],
         searchInBar: true,
+        section: NianSection.tools,
         title: context.appLocalizations.appAccessControl,
         confirmationAction: hasChanges
             ? IconButtonData(

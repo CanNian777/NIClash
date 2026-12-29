@@ -93,6 +93,47 @@ void main() {
   ScrollPosition positionOf(WidgetTester tester) =>
       tester.state<ScrollableState>(find.byType(Scrollable).first).position;
 
+  testWidgets(
+    'Android joins an adjacent mode picker but honors moves and removal',
+    (tester) async {
+      const order = [
+        DashboardWidget.currentOutbound,
+        DashboardWidget.outboundMode,
+        DashboardWidget.networkSpeed,
+      ];
+      seed(order);
+      await pumpDashboard(tester);
+      final mode = find.byType(OutboundModeCard);
+      final inside = find.descendant(
+        of: find.byType(CurrentOutboundCard),
+        matching: mode,
+      );
+      expect(mode, findsOneWidget);
+      expect(inside, findsOneWidget);
+      expect(saved(), order);
+
+      await edit(tester);
+      expect(mode, findsOneWidget);
+      expect(inside, findsNothing);
+      expect(find.byTooltip('Remove Outbound mode'), findsOneWidget);
+      await tester.tap(find.byTooltip('Done'));
+      await settle(tester);
+      expect(inside, findsOneWidget);
+      seed([order.first, order.last, order[1]]);
+      await settle(tester);
+      expect(inside, findsNothing);
+      expect(
+        top(tester, mode),
+        greaterThan(top(tester, find.byType(NetworkSpeedCard))),
+      );
+      seed([order.first, order.last]);
+      await settle(tester);
+      expect(mode, findsNothing);
+      expect(find.byType(CurrentOutboundCard), findsOneWidget);
+      await teardown(tester);
+    },
+  );
+
   testWidgets('edits the cards themselves, in order, above the ones to add', (
     tester,
   ) async {
@@ -290,7 +331,8 @@ void main() {
     ]);
     await pumpEditor(tester);
 
-    await tester.tap(find.byType(MemoryInfo));
+    // Editing intercepts the pointer before it reaches the memory card.
+    await tester.tapAt(tester.getCenter(find.byType(MemoryInfo)));
     await settle(tester);
 
     expect(find.byType(MemoryDetailSheet), findsNothing);

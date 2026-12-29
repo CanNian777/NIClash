@@ -42,6 +42,7 @@ Future<List<NamedUrl>?> showNamedUrlsForm(
   FormFieldValidator<String>? urlValidator,
   Set<String> existingUrls = const {},
   bool withAgeSecretKey = false,
+  NianSection? section,
 }) {
   return showFormSheet<List<NamedUrl>>(
     context: context,
@@ -54,6 +55,7 @@ Future<List<NamedUrl>?> showNamedUrlsForm(
       batch: true,
       existingUrls: existingUrls,
       withAgeSecretKey: withAgeSecretKey,
+      section: section,
     ),
   );
 }
@@ -73,6 +75,7 @@ class NamedUrlForm extends StatefulWidget {
   final bool batch;
   final Set<String> existingUrls;
   final bool withAgeSecretKey;
+  final NianSection? section;
 
   const NamedUrlForm({
     super.key,
@@ -86,6 +89,7 @@ class NamedUrlForm extends StatefulWidget {
     this.batch = false,
     this.existingUrls = const {},
     this.withAgeSecretKey = false,
+    this.section,
   });
 
   @override
@@ -233,6 +237,7 @@ class _NamedUrlFormState extends State<NamedUrlForm> {
     final appLocalizations = context.appLocalizations;
     final issue = _attempted && !_isBatch ? _issue() : null;
     return FormPage(
+      section: widget.section,
       title: _isBatch ? appLocalizations.batchImport : widget.title,
       saveLabel: appLocalizations.submit,
       onSave: _handleSubmit,

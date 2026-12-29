@@ -31,7 +31,16 @@ const _ipMask = '*****';
 
 /// The address the proxied traffic leaves by, next to the start button.
 class CurrentOutboundCard extends ConsumerStatefulWidget {
-  const CurrentOutboundCard({super.key, this.panoramic = false});
+  const CurrentOutboundCard({
+    super.key,
+    this.panoramic = false,
+    this.showGroup = true,
+    this.modeBar,
+  });
+
+  /// A wide window already lists the group, node and delay in its own panel.
+  final bool showGroup;
+  final Widget? modeBar;
 
   /// Wide Windows panels can fit the controls over the illustration.
   final bool panoramic;
@@ -87,22 +96,26 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
         qualityState != null && quality == null && qualityState.isLoading;
     final loading = ipInfo == null ? !failed : qualityLoading;
     final active = isStart && !suspended;
+    final coreStatus = active ? ref.watch(coreStatusProvider) : null;
     final connected =
-        active &&
-        ref.watch(coreStatusProvider) == CoreStatus.connected &&
+        coreStatus == CoreStatus.connected &&
         ref.watch(
           routeTrackerProvider.select((route) => route.live && route.proxied),
         );
     final metrics = _OutboundMetrics.of(density);
     final panoramic = widget.panoramic && density.isDesktop;
-    final group = panoramic || !density.isDesktop ? dashboardGroup(ref) : null;
+    final group = widget.showGroup && (panoramic || !density.isDesktop)
+        ? dashboardGroup(ref)
+        : null;
     final visible = ref.watch(appVisibleProvider);
     final appLocalizations = context.appLocalizations;
-    final (chipLabel, chipTone) = suspended
-        ? (appLocalizations.suspended, DashboardChipTone.warn)
+    final chipLabel = suspended
+        ? appLocalizations.suspended
+        : coreStatus == CoreStatus.disconnected
+        ? appLocalizations.disconnected
         : isStart
-        ? (appLocalizations.running, DashboardChipTone.ok)
-        : (appLocalizations.notRunning, DashboardChipTone.idle);
+        ? appLocalizations.connecting
+        : appLocalizations.notRunning;
     return TweenAnimationBuilder<double>(
       tween: Tween(end: rootAccess ? 1 : 0),
       duration: context.motionDuration(commonDuration),
@@ -155,7 +168,6 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                         failed: failed,
                         checking: phase == ProbePhase.probing || qualityLoading,
                         onRefresh: () => _refresh(ipInfo?.ip),
-                        active: active,
                       ),
                     ],
                   )
@@ -192,21 +204,22 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                       appLocalizations.status,
                       style: DashboardText.label(context),
                     ),
-                  if (connected)
+                  if (connected || (!isStart && (panoramic || !desktop)))
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 6,
                       children: [
                         GlyphIcon(
-                          AppGlyphs.checkCircle,
+                          connected ? AppGlyphs.checkCircle : AppGlyphs.wifiOff,
                           size: desktop && !panoramic ? 18 : 22,
-                          color:
-                              context.colorScheme.brightness == Brightness.dark
-                              ? const Color(0xFF48E7C5)
-                              : const Color(0xFF008D76),
+                          color: connected
+                              ? context.colorScheme.primary
+                              : context.colorScheme.onSurfaceVariant,
                         ),
                         Text(
-                          appLocalizations.connected,
+                          connected
+                              ? appLocalizations.connected
+                              : appLocalizations.disconnected,
                           style:
                               (desktop && !panoramic
                                       ? AppTextStyle.title3
@@ -218,10 +231,9 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                   else
                     DashboardChip(
                       label: chipLabel,
-                      tone: chipTone,
                       large: !desktop || panoramic,
                     ),
-                  if (active)
+                  if (active && coreStatus != CoreStatus.disconnected)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 5,
@@ -233,20 +245,19 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                         ),
                         const _RunTimeValue(),
                       ],
-                    )
-                  else
-                    const _Placeholder(),
+                    ),
                 ],
               );
               final power = RepaintBoundary(
                 child: CustomPaint(
                   painter: connected
-                      ? NianPowerGlow(motion, const Color(0xFF1AB6FE))
+                      ? NianPowerGlow(motion, context.colorScheme.primary)
                       : null,
                   child: _StartToggle(
                     size: panoramic ? 68 : metrics.buttonSize,
                     enabled: hasProfile,
                     running: isStart,
+                    connected: connected,
                     suspended: suspended,
                   ),
                 ),
@@ -279,6 +290,12 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                             SizedBox(
                               height: 38 * scale,
                               child: DashboardGroupLink(group: group),
+                            )
+                          else if (ipInfo != null)
+                            _IpChips(
+                              quality: quality,
+                              loading: loading,
+                              large: false,
                             ),
                           _ExitAddress(
                             info: ipInfo,
@@ -286,7 +303,6 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                             checking:
                                 phase == ProbePhase.probing || qualityLoading,
                             onRefresh: () => _refresh(ipInfo?.ip),
-                            active: active,
                           ),
                         ],
                       ),
@@ -340,6 +356,7 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                   child: sky,
                 ),
               footer,
+              ?widget.modeBar,
             ],
           );
         },
@@ -354,13 +371,11 @@ class _ExitAddress extends ConsumerWidget {
     required this.failed,
     required this.checking,
     required this.onRefresh,
-    required this.active,
   });
   final IpInfo? info;
   final bool failed;
   final bool checking;
   final VoidCallback onRefresh;
-  final bool active;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -373,12 +388,14 @@ class _ExitAddress extends ConsumerWidget {
     return Row(
       spacing: 6,
       children: [
-        _CountryBadge(
-          countryCode: info?.countryCode,
-          size: 32,
-          active: active,
-          checking: checking,
-          onRefresh: onRefresh,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 82),
+          child: Text(
+            l10n.outboundIp,
+            style: DashboardText.label(context),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
         Expanded(
           child: ip != null
@@ -406,6 +423,17 @@ class _ExitAddress extends ConsumerWidget {
                 )
               : SkeletonText(width: 110, style: style),
         ),
+        if (checking)
+          const SizedBox.square(
+            dimension: 32,
+            child: Center(child: ActivityIndicator(size: 16)),
+          )
+        else
+          DashboardIconButton(
+            glyph: AppGlyphs.sync,
+            tooltip: l10n.retry,
+            onPressed: onRefresh,
+          ),
         if (ip != null)
           DashboardIconButton(
             glyph: hidden ? AppGlyphs.eyeOff : AppGlyphs.eye,
@@ -861,12 +889,14 @@ class _StartToggle extends ConsumerStatefulWidget {
     required this.size,
     required this.enabled,
     required this.running,
+    required this.connected,
     required this.suspended,
   });
 
   final double size;
   final bool enabled;
   final bool running;
+  final bool connected;
   final bool suspended;
 
   @override
@@ -883,22 +913,23 @@ class _StartToggleState extends ConsumerState<_StartToggle> {
     final scheme = context.colorScheme;
     final l10n = context.appLocalizations;
     final enabled = widget.enabled;
-    final live = widget.running && !widget.suspended;
-    final tooltip = widget.suspended
-        ? l10n.suspended
-        : widget.running
-        ? l10n.stop
-        : l10n.start;
-    final fill = live && enabled
-        ? const Color(0xFF167FFC)
-        : enabled
-        ? scheme.primary
-        : scheme.surfaceContainerHighest;
-    final ink = live && enabled
-        ? Colors.white
-        : enabled
-        ? scheme.onPrimary
-        : scheme.onSurfaceVariant;
+    final live = widget.connected;
+    final action = widget.running ? l10n.stop : l10n.start;
+    final tooltip = widget.suspended ? l10n.suspended : action;
+    // Keep the mode selector's accent. Only a confirmed route gets a solid
+    // fill, while the icon and verb identify the action in every state.
+    final (fill, ink) = switch ((enabled, live, widget.running)) {
+      (false, _, _) => (
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+      ),
+      (true, true, _) => (scheme.primary, scheme.onPrimary),
+      (true, false, true) => (
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+      ),
+      _ => (scheme.surface, scheme.onPrimaryContainer),
+    };
     final shade = Color.alphaBlend(
       ink.withValues(alpha: _hovered || _focused ? .12 : 0),
       fill,
@@ -906,11 +937,39 @@ class _StartToggleState extends ConsumerState<_StartToggle> {
     final glass = LiquidGlassScope.of(context);
     final center = SizedBox.square(
       dimension: widget.size,
-      child: Center(
-        child: GlyphIcon(
-          widget.suspended ? AppGlyphs.wifiOff : AppGlyphs.power,
-          color: ink,
-          size: widget.size * .5,
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: EdgeInsets.all(widget.size * .13),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlyphIcon(
+                  widget.suspended
+                      ? AppGlyphs.wifiOff
+                      : AppGlyphs.playPause(widget.running ? 1 : 0),
+                  key: ValueKey(
+                    widget.suspended
+                        ? 'suspended'
+                        : widget.running
+                        ? 'stop'
+                        : 'start',
+                  ),
+                  fill: widget.suspended ? 0 : 1,
+                  color: ink,
+                  size: widget.size * .42,
+                ),
+                Text(
+                  action,
+                  maxLines: 1,
+                  style: AppTextStyle.footnote
+                      .of(context, emphasized: true)
+                      .copyWith(color: ink),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -920,7 +979,7 @@ class _StartToggleState extends ConsumerState<_StartToggle> {
         button: true,
         enabled: enabled,
         toggled: widget.running,
-        label: tooltip,
+        label: action,
         child: PressRegion(
           onTap: enabled
               ? () => ref.read(commonActionProvider.notifier).toggleRunning()
@@ -938,26 +997,17 @@ class _StartToggleState extends ConsumerState<_StartToggle> {
                 shape: AppShape.circle.copyWith(
                   side: _focused
                       ? focusRingSide(scheme, standsOff: true)
-                      : BorderSide(
-                          color: Colors.white.withValues(alpha: live ? .7 : .4),
+                      : enabled && !live
+                      ? BorderSide(
+                          color: scheme.primary.withValues(alpha: .68),
                           width: 1.5,
-                        ),
+                        )
+                      : BorderSide.none,
                 ),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.lerp(
-                      shade,
-                      const Color(0xFF29D9F5),
-                      live ? .98 : .1,
-                    )!,
-                    shade,
-                  ],
-                ),
+                color: shade,
                 shadows: [
                   BoxShadow(
-                    color: fill.withValues(alpha: live ? .36 : .16),
+                    color: scheme.primary.withValues(alpha: live ? .32 : .09),
                     blurRadius: 16,
                     offset: const Offset(0, 5),
                   ),
@@ -965,10 +1015,7 @@ class _StartToggleState extends ConsumerState<_StartToggle> {
               ),
               child: glass
                   ? LiquidGlass(
-                      style: LiquidGlassStyle.tinted(
-                        scheme,
-                        shade.withValues(alpha: .55),
-                      ),
+                      style: LiquidGlassStyle.tinted(scheme, shade),
                       clipper: const ShapeBorderClipper(shape: AppShape.circle),
                       pressed: _pressed,
                       child: center,

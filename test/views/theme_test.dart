@@ -347,10 +347,23 @@ void main() {
       int selected() =>
           tester.widget<MiniScreen>(inPreview(MiniScreen)).selected;
 
-      for (final destination in [2, 1]) {
+      Finder artwork(String name) => find.descendant(
+        of: find.byType(ThemeLivePreview),
+        matching: find.image(AssetImage('assets/images/nian/$name.webp')),
+      );
+      expect(artwork('flight'), findsOneWidget);
+      for (final destination in [2, 1, 3, 0]) {
         await tester.tap(inPreview(GestureDetector).at(destination));
         await tester.pumpAndSettle();
         expect(selected(), destination);
+        expect(
+          artwork('flight'),
+          destination == 0 ? findsOneWidget : findsNothing,
+        );
+        expect(
+          artwork('tools'),
+          destination == 3 ? findsOneWidget : findsNothing,
+        );
       }
     });
   });

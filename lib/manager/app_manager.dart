@@ -252,6 +252,7 @@ class AppSidebarContainer extends ConsumerWidget {
                   radius: compactChrome ? 0 : 26,
                   padding: EdgeInsets.zero,
                   active: isStart,
+                  sky: true,
                   child: MediaQuery.removePadding(
                     context: context,
                     removeLeft: !isLtr,
@@ -276,7 +277,13 @@ class AppSidebarContainer extends ConsumerWidget {
                                 onTap: () =>
                                     _handleToPage(ref, PageLabel.dashboard),
                               ),
-                              Expanded(child: sidebarChild!),
+                              Expanded(
+                                child: NianSidebarPane(
+                                  progress: progress,
+                                  itemCount: navigationItems.length,
+                                  child: sidebarChild!,
+                                ),
+                              ),
                               AetherSidebarTelemetryDock(progress: progress),
                             ],
                           ),

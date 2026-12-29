@@ -1,7 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -152,16 +151,12 @@ class _DisclaimerIntro extends StatelessWidget {
     final colorScheme = context.colorScheme;
     return AetherGlassCard(
       radius: AetherRadius.card,
-      padding: const EdgeInsets.all(20),
+      sky: true,
+      padding: const EdgeInsets.all(18),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AetherIconBadge(
-            glyph: AppGlyphs.gavel,
-            colors: AetherBadgeColors.blue,
-            size: 36,
-            iconSize: 18,
-          ),
+          NianSection.flight.art(52),
           const SizedBox(width: 14),
           Expanded(
             child: Text(

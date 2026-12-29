@@ -152,29 +152,24 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
     final isLoading = ref.watch(loadingProvider(LoadingTag.backup_restore));
     return Scaffold(
       isLoading: isLoading,
+      section: NianSection.backup,
       title: appLocalizations.backupAndRestore,
+      titleWidget: dav == null ? Text(appLocalizations.backupAndRestore) : null,
       body: ListView(
         padding: context.listInsets.page().copyWith(
           top: context.sectionsTopPadding,
           bottom: 16 + context.bottomInset,
         ),
         children: [
-          generateSection(
-            title: appLocalizations.remote,
-            items: [
-              if (dav == null)
-                ListItem(
-                  leading: const GlyphIcon(AppGlyphs.account),
-                  title: Text(appLocalizations.noInfo),
-                  subtitle: Text(appLocalizations.pleaseBindWebDAV),
-                  trailing: TonalButton(
-                    label: appLocalizations.bind,
-                    onPressed: () {
-                      _showAddWebDAV(dav);
-                    },
-                  ),
-                )
-              else ...[
+          if (dav == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: _BindCloudCard(onBind: () => _showAddWebDAV(null)),
+            )
+          else
+            generateSection(
+              title: appLocalizations.remote,
+              items: [
                 ListItem(
                   leading: const GlyphIcon(AppGlyphs.account),
                   title: TooltipText(
@@ -213,30 +208,45 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
                   },
                 ),
                 ListItem(
+                  leading: GlyphIcon(
+                    AppGlyphs.cloudSync,
+                    color: context.colorScheme.primary,
+                  ),
                   onTap: () {
                     _backupOnWebDAV();
                   },
                   title: Text(appLocalizations.backup),
                 ),
                 ListItem(
+                  leading: GlyphIcon(
+                    AppGlyphs.cloudDownload,
+                    color: context.colorScheme.primary,
+                  ),
                   onTap: () {
                     _restoreOnWebDAV();
                   },
                   title: Text(appLocalizations.restore),
                 ),
               ],
-            ],
-          ),
+            ),
           generateSection(
             title: appLocalizations.local,
             items: [
               ListItem(
+                leading: GlyphIcon(
+                  AppGlyphs.export,
+                  color: context.colorScheme.primary,
+                ),
                 onTap: () {
                   _backupOnLocal();
                 },
                 title: Text(appLocalizations.backup),
               ),
               ListItem(
+                leading: GlyphIcon(
+                  AppGlyphs.importFile,
+                  color: context.colorScheme.primary,
+                ),
                 onTap: () {
                   _restoreOnLocal();
                 },
@@ -261,6 +271,68 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BindCloudCard extends StatelessWidget {
+  const _BindCloudCard({required this.onBind});
+
+  final VoidCallback onBind;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.appLocalizations;
+    return AetherGlassCard(
+      padding: EdgeInsets.zero,
+      child: NianBackdrop(
+        panel: true,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 14, 16),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final width =
+                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1);
+              return Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        Text(
+                          l10n.remote,
+                          style: AppTextStyle.headline.of(
+                            context,
+                            emphasized: true,
+                          ),
+                        ),
+                        Text(
+                          l10n.pleaseBindWebDAV,
+                          style: AppTextStyle.subheadline
+                              .of(context)
+                              .copyWith(
+                                color: context.colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                        TonalButton(
+                          label: l10n.bind,
+                          glyph: AppGlyphs.cloudSync,
+                          onPressed: onBind,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (width > 215)
+                    NianSection.backup.art((width * .37).clamp(70.0, 136.0)),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -427,6 +499,7 @@ class _WebDAVFormState extends ConsumerState<WebDAVForm> {
     final appLocalizations = context.appLocalizations;
     final issue = _attempted ? _issue(appLocalizations) : null;
     return FormPage(
+      section: NianSection.backup,
       title: appLocalizations.webDAVConfiguration,
       onSave: _submit,
       error: issue?.message,

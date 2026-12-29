@@ -18,8 +18,25 @@ import 'developer.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
 
-const _settingsBadgeSize = 28.0;
-const _settingsIconSize = 15.0;
+class _SettingsGlyph extends StatelessWidget {
+  const _SettingsGlyph(this.glyph);
+  final Glyph glyph;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.colorScheme;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: scheme.primary.withValues(alpha: .11),
+        shape: AppShape.all(10),
+      ),
+      child: SizedBox.square(
+        dimension: 30,
+        child: Center(child: GlyphIcon(glyph, size: 18, color: scheme.primary)),
+      ),
+    );
+  }
+}
 
 class ToolsView extends ConsumerStatefulWidget {
   const ToolsView({super.key});
@@ -43,23 +60,9 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     super.dispose();
   }
 
-  (Color, Color) _badgeColorFor(PageLabel label) => switch (label) {
-    PageLabel.requests => AetherBadgeColors.indigo,
-    PageLabel.resources => AetherBadgeColors.teal,
-    PageLabel.logs => AetherBadgeColors.orange,
-    PageLabel.proxies => AetherBadgeColors.blue,
-    PageLabel.profiles => AetherBadgeColors.violet,
-    _ => AetherBadgeColors.slate,
-  };
-
   Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
     return ListItem.open(
-      leading: AetherIconBadge(
-        glyph: navigationItem.glyph,
-        colors: _badgeColorFor(navigationItem.label),
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: _SettingsGlyph(navigationItem.glyph),
       title: Text(navigationItem.label.label),
       widget: navigationItem.builder(context),
       forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
@@ -135,7 +138,6 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           _buildGroupedGlassCard([
             const _DisclaimerItem(),
             if (developerMode) const _DeveloperItem(),
-            const _InfoItem(),
           ]),
         ],
       ),
@@ -143,58 +145,73 @@ class _ToolViewState extends ConsumerState<ToolsView> {
   }
 }
 
-class _AetherBrandBannerCard extends ConsumerWidget {
+class _AetherBrandBannerCard extends StatelessWidget {
   const _AetherBrandBannerCard();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = context.colorScheme;
-    final appLocalizations = context.appLocalizations;
-    final isStart = ref.watch(isStartProvider);
-    final profile = ref.watch(currentProfileProvider);
-
+    final about = context.appLocalizations.about;
     return AetherGlassCard(
       radius: AetherRadius.card,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: EdgeInsets.zero,
       onTap: () => BaseNavigator.push(context, const AboutView()),
-      child: Row(
-        spacing: 14,
-        children: [
-          Image.asset(
-            'assets/images/icon.png',
-            width: 48,
-            height: 48,
-            fit: BoxFit.contain,
+      child: NianBackdrop(
+        panel: true,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(22, 6, 14, 6),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final size = (constraints.maxWidth * .36).clamp(72.0, 144.0);
+              return Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 10,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            appName,
+                            style: AppTextStyle.title1.of(
+                              context,
+                              emphasized: true,
+                            ),
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                about,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyle.subheadline
+                                    .of(context, emphasized: true)
+                                    .copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ),
+                            GlyphIcon(
+                              AppGlyphs.chevronForward,
+                              size: 15,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  NianSection.tools.art(size),
+                ],
+              );
+            },
           ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                Text(
-                  appName,
-                  style: AppTextStyle.headline.of(context, emphasized: true),
-                ),
-                Text(
-                  profile?.realLabel ??
-                      (isStart
-                          ? appLocalizations.running
-                          : appLocalizations.notRunning),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyle.footnote
-                      .of(context)
-                      .copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-          GlyphIcon(
-            AppGlyphs.chevronForward,
-            size: 16,
-            color: scheme.onSurfaceVariant,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -215,12 +232,7 @@ class _LocaleItem extends ConsumerWidget {
     );
     final currentLocale = getLocaleForString(locale);
     return ListItem<Locale?>.options(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.language,
-        colors: AetherBadgeColors.blue,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: const _SettingsGlyph(AppGlyphs.language),
       title: Text(context.appLocalizations.language),
       options: [null, ...AppLocalizations.supportedLocales],
       onChanged: (Locale? locale) {
@@ -244,12 +256,7 @@ class _ThemeItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.paintbrush,
-        colors: AetherBadgeColors.violet,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: const _SettingsGlyph(AppGlyphs.paintbrush),
       title: Text(context.appLocalizations.theme),
       widget: const ThemeView(),
     );
@@ -262,12 +269,7 @@ class _BackupItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.cloudSync,
-        colors: AetherBadgeColors.cyan,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: const _SettingsGlyph(AppGlyphs.cloudSync),
       title: Text(context.appLocalizations.backupAndRestore),
       widget: const BackupAndRestore(),
     );
@@ -280,12 +282,7 @@ class _HotkeyItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.keyboard,
-        colors: AetherBadgeColors.indigo,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: const _SettingsGlyph(AppGlyphs.keyboard),
       title: Text(context.appLocalizations.hotkeyManagement),
       widget: const HotKeyView(),
     );
@@ -298,12 +295,7 @@ class _AccessItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.appsList,
-        colors: AetherBadgeColors.emerald,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: const _SettingsGlyph(AppGlyphs.appsList),
       title: Text(context.appLocalizations.accessControl),
       widget: const AccessView(),
     );
@@ -316,12 +308,7 @@ class _GeneralItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.settings,
-        colors: AetherBadgeColors.slate,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: const _SettingsGlyph(AppGlyphs.settings),
       title: Text(context.appLocalizations.general),
       widget: const GeneralView(),
     );
@@ -334,12 +321,7 @@ class _AdvancedConfigItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.wrench,
-        colors: AetherBadgeColors.indigo,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: const _SettingsGlyph(AppGlyphs.wrench),
       title: Text(context.appLocalizations.advancedConfig),
       widget: const AdvancedConfigView(),
     );
@@ -352,32 +334,9 @@ class _DisclaimerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.gavel,
-        colors: AetherBadgeColors.orange,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: const _SettingsGlyph(AppGlyphs.gavel),
       title: Text(context.appLocalizations.disclaimer),
       widget: const DisclaimerView(),
-    );
-  }
-}
-
-class _InfoItem extends StatelessWidget {
-  const _InfoItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.info,
-        colors: AetherBadgeColors.blue,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
-      title: Text(context.appLocalizations.about),
-      widget: const AboutView(),
     );
   }
 }
@@ -388,12 +347,7 @@ class _DeveloperItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListItem.open(
-      leading: const AetherIconBadge(
-        glyph: AppGlyphs.cpu,
-        colors: AetherBadgeColors.rose,
-        size: _settingsBadgeSize,
-        iconSize: _settingsIconSize,
-      ),
+      leading: const _SettingsGlyph(AppGlyphs.cpu),
       title: Text(context.appLocalizations.developerMode),
       widget: const DeveloperView(),
     );

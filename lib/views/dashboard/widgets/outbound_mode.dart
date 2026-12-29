@@ -20,17 +20,25 @@ void _changeMode(WidgetRef ref, Mode mode) {
 }
 
 class OutboundModeCard extends StatelessWidget {
-  const OutboundModeCard({super.key});
+  const OutboundModeCard({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
+    final bar = SizedBox(
+      height: 52 * DashboardDensityScope.scaleOf(context),
+      child: const _ModeSelector(),
+    );
+    if (embedded) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: bar,
+      );
+    }
     return DashboardCard(
       semanticLabel: context.appLocalizations.outboundMode,
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-      child: SizedBox(
-        height: 52 * DashboardDensityScope.scaleOf(context),
-        child: const _ModeSelector(),
-      ),
+      child: bar,
     );
   }
 }

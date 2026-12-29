@@ -109,10 +109,7 @@ void main() {
     final fill = tester.widget<ColoredBox>(
       find.descendant(of: home, matching: find.byType(ColoredBox)).first,
     );
-    expect(
-      fill.color,
-      AetherGlassPalette.of(tester.element(home)).canvasBase,
-    );
+    expect(fill.color, AetherGlassPalette.of(tester.element(home)).canvasBase);
   });
 
   testWidgets(
@@ -1253,13 +1250,20 @@ void main() {
       );
       await tester.pump();
 
+      Finder destination(PageLabel label) => _glyph(
+        container
+            .read(currentNavigationItemsStateProvider)
+            .value
+            .firstWhere((item) => item.label == label)
+            .glyph,
+      );
       final scrollable = find.descendant(
         of: find.byType(ToolsView),
         matching: find.byType(Scrollable),
       );
       ScrollPosition position() =>
           tester.state<ScrollableState>(scrollable).position;
-      await tester.tap(_glyph(AppGlyphs.tools));
+      await tester.tap(destination(PageLabel.tools));
       await tester.pump();
       for (var frame = 0; frame < 40; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -1276,9 +1280,9 @@ void main() {
       await tester.pumpAndSettle();
       final savedOffset = position().pixels;
       expect(savedOffset, greaterThan(0));
-      await tester.tap(_glyph(AppGlyphs.dashboard));
+      await tester.tap(destination(PageLabel.dashboard));
       await tester.pumpAndSettle();
-      await tester.tap(_glyph(AppGlyphs.tools));
+      await tester.tap(destination(PageLabel.tools));
       await tester.pumpAndSettle();
 
       expect(position().pixels, savedOffset);

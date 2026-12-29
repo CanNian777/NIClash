@@ -579,12 +579,14 @@ void main() {
       WidgetTester tester, {
       DashboardDensity density = DashboardDensity.standard,
       bool glass = false,
+      ColorScheme? scheme,
     }) async {
       globalState.container = container;
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
           child: TestApp(
+            theme: scheme == null ? null : ThemeData(colorScheme: scheme),
             child: LiquidGlassScope(
               enabled: glass,
               child: _card(density: density),
@@ -600,6 +602,71 @@ void main() {
       matching: find.byType(PressRegion),
     );
 
+    for (final brightness in Brightness.values) {
+      testWidgets('the switch and glow use the $brightness theme accent', (
+        tester,
+      ) async {
+        container = containerWith();
+        final scheme = seededColorScheme(
+          seedColor: const Color(0xFF854AD6),
+          brightness: brightness,
+        );
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        await pumpCard(
+          tester,
+          density: brightness == Brightness.light
+              ? DashboardDensity.mobile
+              : DashboardDensity.standard,
+          scheme: scheme,
+        );
+        ShapeDecoration face() =>
+            tester
+                    .widget<AnimatedContainer>(
+                      find.descendant(
+                        of: startButton(),
+                        matching: find.byType(AnimatedContainer),
+                      ),
+                    )
+                    .decoration!
+                as ShapeDecoration;
+        final glow = find.byWidgetPredicate(
+          (widget) => widget is CustomPaint && widget.painter is NianPowerGlow,
+        );
+        expect(face().color, scheme.surface);
+        expect((face().shape as OutlinedBorder).side.style, BorderStyle.solid);
+        expect(glow, findsNothing);
+
+        container.read(runTimeProvider.notifier).value = 1;
+        await tester.pump();
+        expect(face().color, scheme.primaryContainer);
+        expect(glow, findsNothing);
+
+        container
+            .read(routeTrackerProvider.notifier)
+            .applySnapshot(
+              const RouteSnapshot(coreEpoch: 1, routeVersion: 1, running: true),
+            );
+        await tester.pump();
+        expect(face().color, scheme.primary);
+        final painter =
+            tester.widget<CustomPaint>(glow).painter! as NianPowerGlow;
+        expect(painter.color, scheme.primary);
+        expect(
+          tester.widget<GlyphIcon>(find.byGlyph(AppGlyphs.checkCircle)).color,
+          scheme.primary,
+        );
+        expect(
+          tester.widget<GlyphIcon>(find.byKey(const ValueKey('stop'))).color,
+          scheme.onPrimary,
+        );
+        container.read(runTimeProvider.notifier).value = null;
+        await tester.pumpAndSettle();
+        expect(face().color, scheme.surface);
+        expect(glow, findsNothing);
+      });
+    }
+
     testWidgets(
       'sky follows a confirmed, visible connection and stops with it',
       (tester) async {
@@ -610,6 +677,8 @@ void main() {
         await pumpCard(tester, density: DashboardDensity.mobile);
         bool active() => tester.widget<NianSky>(find.byType(NianSky)).active;
         expect(active(), isFalse);
+        expect(find.text('Connecting…'), findsOneWidget);
+        expect(find.text('Connected'), findsNothing);
 
         container
             .read(routeTrackerProvider.notifier)
@@ -618,6 +687,12 @@ void main() {
             );
         await tester.pump();
         expect(active(), isTrue);
+        expect(find.text('Connected'), findsOneWidget);
+        expect(find.byKey(const ValueKey('stop')), findsOneWidget);
+        expect(
+          find.descendant(of: startButton(), matching: find.text('Stop')),
+          findsOneWidget,
+        );
         container.read(appVisibleProvider.notifier).shown = false;
         await tester.pump();
         expect(active(), isFalse);
@@ -632,6 +707,24 @@ void main() {
         container.read(runTimeProvider.notifier).value = null;
         await tester.pump();
         expect(active(), isFalse);
+        expect(find.text('Disconnected'), findsOneWidget);
+        expect(find.byKey(const ValueKey('start')), findsOneWidget);
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'a stopped Core cannot show a connected route or a running timer',
+      (tester) async {
+        container = containerWith();
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.disconnected;
+        container.read(runTimeProvider.notifier).value = 3723000;
+        await pumpCard(tester, density: DashboardDensity.mobile);
+        expect(find.text('Disconnected'), findsOneWidget);
+        expect(find.text('Connected'), findsNothing);
+        expect(find.text('01:02:03'), findsNothing);
+        expect(tester.widget<NianSky>(find.byType(NianSky)).active, isFalse);
         await tester.pumpAndSettle();
       },
     );
@@ -689,12 +782,24 @@ void main() {
       expect(container.read(isStartProvider), isFalse);
       await tester.pumpAndSettle();
       expect(find.byTooltip('Start'), findsOneWidget);
+      expect(
+        find.descendant(of: startButton(), matching: find.text('Start')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('start')), findsOneWidget);
+      expect(find.byKey(const ValueKey('stop')), findsNothing);
 
       await tester.tap(startButton());
       expect(action.requests, [false, true]);
       expect(container.read(isStartProvider), isTrue);
       await tester.pumpAndSettle();
       expect(find.byTooltip('Stop'), findsOneWidget);
+      expect(
+        find.descendant(of: startButton(), matching: find.text('Stop')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('stop')), findsOneWidget);
+      expect(find.byKey(const ValueKey('start')), findsNothing);
     });
 
     testWidgets('a suspended tunnel swaps in the Wi-Fi off glyph and says so', (

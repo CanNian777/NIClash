@@ -355,6 +355,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
                   return false;
                 },
           child: Scaffold(
+            section: NianSection.profiles,
             title: appLocalizations.edit,
             confirmationAction: IconButtonData(
               glyph: AppGlyphs.check,

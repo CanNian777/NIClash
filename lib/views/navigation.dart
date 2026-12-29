@@ -15,12 +15,12 @@ class Navigation implements NavigationPort {
   }) {
     return [
       NavigationItem(
-        glyph: AppGlyphs.dashboard,
+        glyph: AppGlyphs.paperPlane,
         label: PageLabel.dashboard,
         builder: (_) => const DashboardView(),
       ),
       NavigationItem(
-        glyph: AppGlyphs.proxies,
+        glyph: AppGlyphs.orbit,
         label: PageLabel.proxies,
         builder: (_) => const ProxiesView(),
         modes: hasProxies
@@ -28,7 +28,7 @@ class Navigation implements NavigationPort {
             : [],
       ),
       NavigationItem(
-        glyph: AppGlyphs.requests,
+        glyph: AppGlyphs.cloudPulse,
         label: PageLabel.requests,
         builder: (_) => const RequestsView(),
         modes: capturing
@@ -36,7 +36,7 @@ class Navigation implements NavigationPort {
             : [NavigationItemMode.desktop, NavigationItemMode.moreFull],
       ),
       NavigationItem(
-        glyph: AppGlyphs.profiles,
+        glyph: AppGlyphs.skyFolder,
         label: PageLabel.profiles,
         builder: (_) => const ProfilesView(),
       ),
@@ -53,7 +53,7 @@ class Navigation implements NavigationPort {
         modes: openLogs ? [NavigationItemMode.more] : [],
       ),
       NavigationItem(
-        glyph: AppGlyphs.tools,
+        glyph: AppGlyphs.skyKit,
         label: PageLabel.tools,
         builder: (_) => const ToolsView(),
         modes: [NavigationItemMode.desktop, NavigationItemMode.mobile],

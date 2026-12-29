@@ -77,6 +77,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('a compact cloud card opens WebDAV without saving credentials', (
+    tester,
+  ) async {
+    const size = Size(350, 640);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    container.read(viewSizeProvider.notifier).value = size;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const TestApp(child: BackupAndRestore()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.image(const AssetImage('assets/images/nian/backup.webp')),
+      findsOneWidget,
+    );
+    expect(find.text('Please bind WebDAV'), findsOneWidget);
+    await tester.tap(find.text('Bind'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WebDAVForm), findsOneWidget);
+    expect(container.read(davSettingProvider), isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   group('RestoreOptionsDialog', () {
     Future<RestoreOption?> openAndChoose(
       WidgetTester tester,

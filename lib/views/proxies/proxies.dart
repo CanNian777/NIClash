@@ -178,6 +178,12 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
           ),
       ],
       menuItems: picker ? const [] : _buildMenuItems(context, style),
+      section: picker ? null : NianSection.proxies,
+      sectionCount: picker
+          ? null
+          : ref.watch(
+              visibleGroupsStateProvider.select((state) => state.value.length),
+            ),
       title: context.appLocalizations.proxies,
       searchState: AppBarSearchState(onSearch: _onSearch),
       openSearchOnStart: widget.openSearchOnStart,

@@ -439,7 +439,7 @@ void main() {
     );
     final list = tester.getRect(find.byType(ScrollToEndBox));
     final segment = tester.getRect(
-      find.byType(ConnectedButtonBar<RequestsSegment>),
+      find.byType(AetherGlassSegmentedControl<RequestsSegment>),
     );
     expect(
       tester.getRect(find.byTooltip('Search')).left,
@@ -769,53 +769,59 @@ void main() {
     await teardownView(tester);
   });
 
-  testWidgets('a refresh rebuilds the rows on screen rather than the log\'s '
-      'rows, however long the log', (tester) async {
-    final start = DateTime.utc(2026);
-    final closed = [
-      for (var i = 0; i < 2000; i++)
-        _tracker(id: 'c$i').copyWith(
-          start: start.add(Duration(seconds: i)),
-          closedAt: start.add(Duration(seconds: i + 1)),
-        ),
-    ];
-    List<TrackerInfo> open(int round) => [
-      for (var i = 0; i < 50; i++)
-        _tracker(
-          id: 'o$i',
-          download: round * 100 + i,
-        ).copyWith(start: start.add(Duration(seconds: 3000 + i))),
-    ];
-    container.read(requestsProvider.notifier).value = ConnectionLog(2000)
-        .open([...closed, ...open(0)])
-        .close([for (final c in closed) c.id], start);
-    var round = 0;
+  testWidgets(
+    'refreshing traffic rebuilds only visible counters and keeps rows cached',
+    (tester) async {
+      final start = DateTime.utc(2026);
+      final closed = [
+        for (var i = 0; i < 2000; i++)
+          _tracker(id: 'c$i').copyWith(
+            start: start.add(Duration(seconds: i)),
+            closedAt: start.add(Duration(seconds: i + 1)),
+          ),
+      ];
+      List<TrackerInfo> open(int round) => [
+        for (var i = 0; i < 50; i++)
+          _tracker(
+            id: 'o$i',
+            download: round * 100 + i,
+          ).copyWith(start: start.add(Duration(seconds: 3000 + i))),
+      ];
+      container.read(requestsProvider.notifier).value = ConnectionLog(2000)
+          .open([...closed, ...open(0)])
+          .close([for (final c in closed) c.id], start);
+      var round = 0;
 
-    await pumpRequests(tester, connectionsReader: () async => open(++round));
-    await tester.pump(const Duration(seconds: 2));
-    var rows = 0;
-    debugOnRebuildDirtyWidget = (element, _) {
-      if (element.widget is TrackerInfoItem) {
-        rows++;
+      await pumpRequests(tester, connectionsReader: () async => open(++round));
+      await tester.pump(const Duration(seconds: 2));
+      var counters = 0;
+      var rows = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is TrackerInfoItem) {
+          rows++;
+        } else if (element.widget is TrackerTraffic) {
+          counters++;
+        }
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+      for (var frame = 0; frame < 90 && counters == 0; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
       }
-    };
-    addTearDown(() => debugOnRebuildDirtyWidget = null);
-    for (var frame = 0; frame < 90 && rows == 0; frame++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    debugOnRebuildDirtyWidget = null;
+      debugOnRebuildDirtyWidget = null;
 
-    expect(rows, greaterThan(0));
-    expect(rows, lessThan(60));
-    expect(
-      rows,
-      lessThanOrEqualTo(
-        find.byType(TrackerInfoItem, skipOffstage: false).evaluate().length,
-      ),
-    );
+      expect(rows, 0);
+      expect(counters, greaterThan(0));
+      expect(counters, lessThan(60));
+      expect(
+        counters,
+        lessThanOrEqualTo(
+          find.byType(TrackerInfoItem, skipOffstage: false).evaluate().length,
+        ),
+      );
 
-    await teardownView(tester);
-  });
+      await teardownView(tester);
+    },
+  );
 
   Finder dotOf(String id) => inRow(
     id,

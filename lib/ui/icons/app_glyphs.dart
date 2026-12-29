@@ -5,6 +5,77 @@ import 'package:prism_ui/icons/glyph.dart';
 import 'package:prism_ui/icons/glyphs.dart';
 
 abstract final class AppGlyphs {
+  // The five navigation symbols share the app's 24-point outline/fill grid.
+  static const paperPlane = Glyph([
+    GlyphPolyline([
+      GlyphVertex(2, 10, .85),
+      GlyphVertex(21.5, 2.5, 1.1),
+      GlyphVertex(15, 22, .9),
+      GlyphVertex(10.5, 14, .8),
+    ], closed: true),
+    GlyphPolyline([
+      GlyphVertex(10.5, 14),
+      GlyphVertex(18.6, 5.6),
+    ], role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(7, 16.4),
+      GlyphVertex(3.4, 20),
+    ], role: GlyphRole.line),
+  ]);
+
+  static const orbit = Glyph([
+    GlyphCircle(12, 12, 7.5),
+    GlyphPath(
+      'M4.8 12.1 C1 16.1 .9 19 5.8 18.3 C11.8 17.6 20.5 11.1 21.7 7.4 Q22.6 4 16.8 5.5',
+      role: GlyphRole.line,
+    ),
+    GlyphPath('M6 17.9 Q14 15.8 19.2 10.4', role: GlyphRole.detail),
+    GlyphCircle(19.6, 5, 1.9, solid: true),
+  ]);
+
+  static const cloudPulse = Glyph([
+    GlyphPath(
+      'M6 18.8 C.3 18.8 .3 10 5.3 9.5 C6.4 2 16 1.8 18.2 9 C24.2 9.9 23 18.8 18 18.8 Z',
+    ),
+    GlyphPolyline([
+      GlyphVertex(5.8, 13.3),
+      GlyphVertex(9.2, 13.3, .5),
+      GlyphVertex(11.4, 9, .4),
+      GlyphVertex(13.6, 16, .4),
+      GlyphVertex(15.3, 12.9, .4),
+      GlyphVertex(18.2, 12.9),
+    ], role: GlyphRole.detail),
+  ]);
+
+  static const skyFolder = Glyph([
+    GlyphPolyline([
+      GlyphVertex(2.6, 4, 2.5),
+      GlyphVertex(9.5, 4, 1),
+      GlyphVertex(12, 6.8, 1),
+      GlyphVertex(21.4, 6.8, 2.6),
+      GlyphVertex(21.4, 20, 2.6),
+      GlyphVertex(2.6, 20, 2.6),
+    ], closed: true),
+    GlyphPath(
+      'M12 9.4 Q12.7 12.8 16 13.4 Q12.7 14 12 17.4 Q11.3 14 8 13.4 Q11.3 12.8 12 9.4 Z',
+      role: GlyphRole.detail,
+      solid: true,
+    ),
+  ]);
+
+  static const skyKit = Glyph([
+    GlyphBox(2.6, 7.5, 21.4, 20.4, 3),
+    GlyphPath(
+      'M8.5 7.5 V5 Q8.5 3.4 10.2 3.4 H13.8 Q15.5 3.4 15.5 5 V7.5',
+      role: GlyphRole.line,
+    ),
+    GlyphPath('M3 12.5 Q12 16.6 21 12.5', role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(12, 12.6),
+      GlyphVertex(12, 16.3),
+    ], role: GlyphRole.detail),
+  ]);
+
   static const dashboard = Glyph([
     GlyphBox(3.5, 3.5, 10.5, 11.5, 2),
     GlyphBox(13.5, 3.5, 20.5, 9.5, 2),

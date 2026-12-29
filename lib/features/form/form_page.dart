@@ -9,6 +9,7 @@ import 'custom_issue.dart';
 /// with why the last save was refused above them.
 class FormPage extends StatelessWidget {
   final String title;
+  final NianSection? section;
   final VoidCallback onSave;
   final String? saveLabel;
   final List<IconButtonData> actions;
@@ -19,6 +20,7 @@ class FormPage extends StatelessWidget {
   const FormPage({
     super.key,
     required this.title,
+    this.section,
     required this.onSave,
     this.saveLabel,
     this.actions = const [],
@@ -31,6 +33,9 @@ class FormPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       title: title,
+      titleWidget: section == null
+          ? null
+          : NianTitle(section!, title, compact: true),
       iconActions: actions,
       confirmationAction: IconButtonData(
         glyph: AppGlyphs.check,

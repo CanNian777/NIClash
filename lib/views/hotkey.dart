@@ -105,6 +105,7 @@ class HotKeyView extends StatelessWidget {
     final appLocalizations = context.appLocalizations;
     final labels = ShortcutLabels.host();
     return BaseScaffold(
+      section: NianSection.tools,
       title: appLocalizations.hotkeyManagement,
       body: ListView(
         padding: context.listInsets.page().copyWith(

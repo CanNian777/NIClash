@@ -178,11 +178,13 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
         );
         return NullStatusSwitcher(
           isEmpty: groups.isEmpty,
-          isSearching: isSearching,
-          nullStatus: NullStatus(
-            illustration: NullStatusIllustration.proxies,
-            label: appLocalizations.nullTip(appLocalizations.proxies),
-          ),
+          nullStatus: isSearching
+              ? NianEmpty.search(context)
+              : NianEmpty(
+                  section: NianSection.lookout,
+                  illustration: NullStatusIllustration.proxies,
+                  label: appLocalizations.nullTip(appLocalizations.proxies),
+                ),
           child: WidthBuilder(
             builder: (_, maxWidth) {
               final gap = cardSpacingOf(context, viewMode);
@@ -613,7 +615,7 @@ class ListHeader extends ConsumerWidget {
               isExpand: isExpand,
               unfold: unfold,
               isDelayTesting: isDelayTesting,
-              groupType: group.type.name,
+              group: group,
               onScrollToSelected: () {
                 onScrollToSelected(groupName);
               },
@@ -644,9 +646,7 @@ class ListHeader extends ConsumerWidget {
         shape: AppShape.vertical(
           top: radius,
           bottom: unfolded ? radius * floating : radius,
-        ).copyWith(
-          side: BorderSide(color: palette.rimMid, width: 0.85),
-        ),
+        ).copyWith(side: BorderSide(color: palette.rimMid, width: 0.85)),
         shadows: lift == 0
             ? palette.cardShadows
             : _floatingShadows(colorScheme, lift),
@@ -703,16 +703,14 @@ class _GroupIcon extends ConsumerWidget {
                 alignment: Alignment.center,
                 padding: EdgeInsets.all(6.ap(context)),
                 decoration: ShapeDecoration(
-                  color: context.raisedSurfaceLevel.colorOf(
-                    context.colorScheme,
-                  ),
+                  color: context.colorScheme.primary.withValues(alpha: .13),
                   shape: AppShape.all(AppCorner.xl.ap(context) - _headerInset),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: IconTheme.merge(
                   data: IconThemeData(
                     size: constraints.maxHeight - 12.ap(context),
-                    color: context.colorScheme.onSurfaceVariant,
+                    color: context.colorScheme.primary,
                   ),
                   child: CommonTargetIcon(
                     src: src,
@@ -796,7 +794,7 @@ class _GroupActions extends StatelessWidget {
     required this.isExpand,
     required this.unfold,
     required this.isDelayTesting,
-    required this.groupType,
+    required this.group,
     required this.onScrollToSelected,
     required this.onDelayTest,
     required this.onToggle,
@@ -805,7 +803,7 @@ class _GroupActions extends StatelessWidget {
   final bool isExpand;
   final Animation<double> unfold;
   final bool isDelayTesting;
-  final String groupType;
+  final Group group;
   final VoidCallback onScrollToSelected;
   final VoidCallback onDelayTest;
   final VoidCallback onToggle;
@@ -836,12 +834,7 @@ class _GroupActions extends StatelessWidget {
               ],
             )
           else
-            Text(
-              groupType,
-              style: AppTextStyle.caption1
-                  .of(context, emphasized: true)
-                  .toLight,
-            ),
+            _GroupLatency(group: group),
           const SizedBox(width: 6),
           ElasticPress(
             child: IconButton(
@@ -856,6 +849,53 @@ class _GroupActions extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _GroupLatency extends ConsumerWidget {
+  const _GroupLatency({required this.group});
+  final Group group;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final delay = ref.watch(
+      delayProvider(proxyName: group.name, testUrl: group.testUrl),
+    );
+    final scheme = context.colorScheme;
+    final l10n = context.appLocalizations;
+    final color = scheme.delayColor(delay) ?? scheme.onSurfaceVariant;
+    final count = l10n.proxiesCount(
+      group.all.length,
+      group.all.length.toString(),
+    );
+    return Tooltip(
+      message: '${group.type.name} · $count',
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: color.withValues(alpha: .1),
+          shape: AppShape.full,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 86),
+            child: Text(
+              delay == null
+                  ? count
+                  : delay > 0
+                  ? '$delay ms'
+                  : delayFailureText(delay, l10n),
+              style: AppTextStyle.caption1
+                  .of(context, emphasized: true)
+                  .toTabular
+                  .copyWith(color: color),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
       ),
     );
   }

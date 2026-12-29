@@ -175,6 +175,11 @@ class _ProfileDetailSheetState extends ConsumerState<ProfileDetailSheet>
     final subscriptionInfo = profile.subscriptionInfo;
     return Scaffold(
       title: profile.realLabel,
+      titleWidget: NianTitle(
+        NianSection.profiles,
+        profile.realLabel,
+        compact: true,
+      ),
       iconActions: [
         if (profile.type == ProfileType.url)
           IconButtonData(

@@ -9,6 +9,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/aether/nian.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -834,13 +835,13 @@ class _StatusCard extends ConsumerWidget {
         (neutral, colorScheme.onSurface),
       ),
       UpdateStatus(download: final UpdateReady download) => (
-        colorScheme.successContainer,
+        colorScheme.primaryContainer,
         _ReadyHero(tag: download.tag, onDiscard: effects.discard),
         appLocalizations.updateReady,
         _readyTip(appLocalizations),
         appLocalizations.installUpdate,
         effects.install,
-        (colorScheme.success, colorScheme.onSuccess),
+        (colorScheme.primary, colorScheme.onPrimary),
       ),
       MitmConsentStatus(:final names) => (
         colorScheme.warningContainer,
@@ -1038,9 +1039,9 @@ class _CoreHero extends StatelessWidget {
       ),
       CoreStatus.connected => (
         colorScheme.onSurfaceVariant,
-        colorScheme.success,
-        colorScheme.onSuccess,
-        colorScheme.success,
+        colorScheme.primary,
+        colorScheme.onPrimary,
+        colorScheme.primary,
       ),
     };
     final link = switch (phase) {
@@ -1056,7 +1057,7 @@ class _CoreHero extends StatelessWidget {
       CoreStatus.connected => SizedBox(
         width: _linkWidth,
         height: 2,
-        child: ColoredBox(color: colorScheme.success),
+        child: ColoredBox(color: colorScheme.primary),
       ),
     };
     return Center(
@@ -1255,18 +1256,9 @@ class _TicksPainter extends CustomPainter {
 }
 
 class _BadgeHero extends StatelessWidget {
-  const _BadgeHero({
-    required this.color,
-    required this.glyph,
-    required this.glyphColor,
-    required this.chips,
-    this.fill,
-  });
+  const _BadgeHero({required this.badge, required this.chips});
 
-  final Color color;
-  final Glyph glyph;
-  final Color glyphColor;
-  final double? fill;
+  final Widget badge;
   final List<Widget> chips;
 
   @override
@@ -1278,23 +1270,7 @@ class _BadgeHero extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 14,
           children: [
-            SizedBox.square(
-              dimension: 60,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: color,
-                  shape: AppShape.circle,
-                ),
-                child: Center(
-                  child: GlyphIcon(
-                    glyph,
-                    size: 28,
-                    fill: fill,
-                    color: glyphColor,
-                  ),
-                ),
-              ),
-            ),
+            badge,
             Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: chips),
           ],
         ),
@@ -1348,9 +1324,7 @@ class _ReadyHero extends StatelessWidget {
     return Stack(
       children: [
         _BadgeHero(
-          color: colorScheme.success,
-          glyph: AppGlyphs.check,
-          glyphColor: colorScheme.onSuccess,
+          badge: NianSection.flight.art(78),
           chips: [
             _HeroChip(
               installedVersionName(globalState.packageInfo.version),
@@ -1359,11 +1333,11 @@ class _ReadyHero extends StatelessWidget {
             GlyphIcon(
               AppGlyphs.chevronForward,
               size: 16,
-              color: colorScheme.onSuccessContainer,
+              color: colorScheme.onPrimaryContainer,
             ),
             _HeroChip(
               tag.replaceFirst(RegExp('^v'), ''),
-              color: colorScheme.success,
+              color: colorScheme.primary,
               emphasized: true,
             ),
           ],
@@ -1394,10 +1368,23 @@ class _ConsentHero extends StatelessWidget {
     final colorScheme = context.colorScheme;
     final rest = names.length - _shownNames;
     return _BadgeHero(
-      color: colorScheme.warning,
-      glyph: AppGlyphs.puzzle,
-      glyphColor: colorScheme.onWarning,
-      fill: 1,
+      badge: SizedBox.square(
+        dimension: 60,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: colorScheme.warning,
+            shape: AppShape.circle,
+          ),
+          child: Center(
+            child: GlyphIcon(
+              AppGlyphs.puzzle,
+              size: 28,
+              fill: 1,
+              color: colorScheme.onWarning,
+            ),
+          ),
+        ),
+      ),
       chips: [
         for (final text in [...names.take(_shownNames), if (rest > 0) '+$rest'])
           Flexible(child: _HeroChip(text, color: colorScheme.onSurfaceVariant)),

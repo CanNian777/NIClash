@@ -178,7 +178,12 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         return Scaffold(
           backgroundColor: picker ? null : Colors.transparent,
           isLoading: isLoading,
+          section: picker ? null : NianSection.profiles,
+          sectionCount: state.profiles.length,
           title: appLocalizations.profiles,
+          titleWidget: !picker && state.profiles.isEmpty
+              ? Text(appLocalizations.profiles)
+              : null,
           iconActions: picker ? const [] : _buildActions(state.profiles),
           actions: state.profiles.isEmpty || picker
               ? null
@@ -193,7 +198,8 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                 ],
           body: NullStatusSwitcher(
             isEmpty: state.profiles.isEmpty,
-            nullStatus: NullStatus(
+            nullStatus: NianEmpty(
+              section: NianSection.envelope,
               label: appLocalizations.nullTip(appLocalizations.profiles),
               description: appLocalizations.nullProfileDesc,
               illustration: NullStatusIllustration.profile,
@@ -646,6 +652,7 @@ class ProfileItem extends ConsumerWidget {
         key: Key(profile.id.toString()),
         radius: AetherRadius.card,
         active: isSelected,
+        sky: isSelected,
         elevated: isSelected,
         padding: EdgeInsets.zero,
         child: Card(
@@ -664,16 +671,23 @@ class ProfileItem extends ConsumerWidget {
               Row(
                 spacing: 12,
                 children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    width: 3.5,
-                    height: 36,
-                    decoration: ShapeDecoration(
-                      color: isSelected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant.withValues(alpha: 0.18),
-                      shape: AppShape.full,
-                    ),
+                  AetherIconBadge(
+                    glyph: isSelected
+                        ? AppGlyphs.checkCircle
+                        : switch (profile.type) {
+                            ProfileType.url => AppGlyphs.cloudDownload,
+                            ProfileType.file => AppGlyphs.profiles,
+                            ProfileType.custom => AppGlyphs.wrench,
+                          },
+                    colors: isSelected
+                        ? AetherBadgeColors.teal
+                        : switch (profile.type) {
+                            ProfileType.url => AetherBadgeColors.blue,
+                            ProfileType.file => AetherBadgeColors.indigo,
+                            ProfileType.custom => AetherBadgeColors.violet,
+                          },
+                    size: 32,
+                    iconSize: 18,
                   ),
                   Expanded(
                     child: Column(
@@ -744,6 +758,7 @@ class ProfileItem extends ConsumerWidget {
               if (hasUsage) ...[
                 const SizedBox(height: 12),
                 AetherGlassProgressBar(
+                  gradient: share >= .9 ? null : nianMeterGradient,
                   value: share,
                   color: share >= 0.9 ? scheme.warning : scheme.primary,
                   height: 4.5,

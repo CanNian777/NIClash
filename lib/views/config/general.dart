@@ -384,6 +384,7 @@ class GeneralView extends ConsumerWidget {
       ),
     );
     return BaseScaffold(
+      section: NianSection.tools,
       title: appLocalizations.general,
       body: ListView(
         padding: context.listInsets.page().copyWith(

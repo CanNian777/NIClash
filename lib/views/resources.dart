@@ -181,6 +181,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     );
 
     return Scaffold(
+      section: NianSection.profiles,
       title: appLocalizations.resources,
       iconActions: [
         IconButtonData(

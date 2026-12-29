@@ -178,11 +178,13 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
     final controller = _tabController;
     return NullStatusSwitcher(
       isEmpty: groups.isEmpty || controller == null,
-      isSearching: isSearching,
-      nullStatus: NullStatus(
-        illustration: NullStatusIllustration.proxies,
-        label: appLocalizations.nullTip(appLocalizations.proxies),
-      ),
+      nullStatus: isSearching
+          ? NianEmpty.search(context)
+          : NianEmpty(
+              section: NianSection.lookout,
+              illustration: NullStatusIllustration.proxies,
+              label: appLocalizations.nullTip(appLocalizations.proxies),
+            ),
       child: controller == null
           ? const SizedBox.shrink()
           : AppBarClearance(

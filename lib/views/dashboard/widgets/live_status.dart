@@ -104,7 +104,7 @@ void showLiveStatusPreview(BuildContext context) {
 }
 
 /// The dashboard's bar button: it wears the most important live status and
-/// counts the rest. A running core alone shrinks it to a check, and with an
+/// counts the rest. A running core alone shrinks it to a CPU icon, and with an
 /// in-app core it is gone while nothing is happening.
 class LiveStatusButton extends ConsumerWidget {
   const LiveStatusButton({super.key, this.separateCore});
@@ -168,7 +168,7 @@ class _RunningCoreButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
-    final fill = colorScheme.successContainer;
+    final fill = colorScheme.surfaceContainerHigh;
     final pane = TonalButtonTheme.glassOf(context)
         ? LiquidGlassStyle.tinted(colorScheme, fill)
         : null;
@@ -176,14 +176,14 @@ class _RunningCoreButton extends StatelessWidget {
       tooltip: context.appLocalizations.liveStatus,
       style: ButtonStyle.from(
         backgroundColor: pane == null ? fill : Colors.transparent,
-        foregroundColor: colorScheme.onSuccessContainer,
+        foregroundColor: colorScheme.onSurfaceVariant,
         backgroundBuilder: pane == null
             ? null
             : LiquidGlass.buttonBackground((_) => pane),
         pressLook: PressLook.none,
       ),
       onPressed: onPressed,
-      icon: const GlyphIcon(AppGlyphs.check, fill: 1),
+      icon: const GlyphIcon(AppGlyphs.cpu),
     );
   }
 }
@@ -212,8 +212,8 @@ class _LiveStatusPill extends StatelessWidget {
         colorScheme.onErrorContainer,
       ),
       UpdateStatus(download: UpdateReady()) => (
-        colorScheme.successContainer,
-        colorScheme.onSuccessContainer,
+        colorScheme.primaryContainer,
+        colorScheme.onPrimaryContainer,
       ),
       MitmConsentStatus() => (
         colorScheme.warningContainer,

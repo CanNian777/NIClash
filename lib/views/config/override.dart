@@ -535,6 +535,7 @@ class OverrideView<K extends OverrideKey, M> extends ConsumerWidget {
     );
     final addEntry = target.addEntry(appLocalizations);
     return Scaffold(
+      section: NianSection.profiles,
       title: spec.title(appLocalizations),
       iconActions: [
         if (!isEmpty)

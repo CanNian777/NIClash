@@ -15,6 +15,52 @@ import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
 void main() {
+  for (final type in ProxiesType.values) {
+    testWidgets('empty ${type.name} search shows the lookout and recovers', (
+      tester,
+    ) async {
+      final container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          groupsProvider.overrideWithValue(const [
+            Group(
+              name: 'Demo',
+              type: GroupType.Selector,
+              hidden: false,
+              all: [Proxy(name: 'Alpha', type: 'ss')],
+            ),
+          ]),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container.read(viewSizeProvider.notifier).value = const Size(800, 600);
+      container
+          .read(proxiesStyleSettingProvider.notifier)
+          .update((state) => state.copyWith(type: type));
+      final query = queryProvider(QueryTag.proxies);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const TestApp(child: ProxiesView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final art = find.image(
+        const AssetImage('assets/images/nian/lookout.webp'),
+      );
+      expect(art, findsNothing);
+      container.read(query.notifier).value = 'missing';
+      await tester.pumpAndSettle();
+      expect(find.text('No matching results'), findsOneWidget);
+      expect(art, findsOneWidget);
+      container.read(query.notifier).value = '';
+      await tester.pumpAndSettle();
+      expect(art, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the list scrolls its rows under the bar, pinning the header '
       'at its foot', (tester) async {
     tester.view.physicalSize = const Size(500, 1000);

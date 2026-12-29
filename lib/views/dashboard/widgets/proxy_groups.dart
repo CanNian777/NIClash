@@ -9,7 +9,6 @@ import 'package:fl_clash/views/proxies/proxies.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/shapes/shapes.dart';
 
 import 'card.dart';
 import 'connections_table.dart';
@@ -273,16 +272,7 @@ class _GroupsEmpty extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 6,
         children: [
-          ShapeBadge(
-            shape: MaterialShapes.cookie9Sided,
-            color: DashboardColors.of(context).tone,
-            size: 64,
-            child: GlyphIcon(
-              AppGlyphs.nodeGroup,
-              size: 26,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
+          NianSection.lookout.art(74),
           const SizedBox(height: 6),
           Text(
             title,

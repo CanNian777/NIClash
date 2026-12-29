@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 
+import 'package:fl_clash/ui/aether/nian.dart';
 import 'package:fl_clash/ui/aether/tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
@@ -42,6 +43,8 @@ class Scaffold extends StatefulWidget {
   final Color? backgroundColor;
   final String? title;
   final Widget? titleWidget;
+  final NianSection? section;
+  final int? sectionCount;
   final List<PopupMenuItem> titleMenuItems;
   final bool isLoading;
   final List<Widget>? actions;
@@ -94,6 +97,8 @@ class Scaffold extends StatefulWidget {
     this.backgroundColor,
     this.title,
     this.titleWidget,
+    this.section,
+    this.sectionCount,
     this.titleMenuItems = const [],
     this.actions,
     this.statusActions = const [],
@@ -591,6 +596,19 @@ class ScaffoldState extends State<Scaffold>
   }
 
   Widget _buildTitle({required bool compact}) {
+    if (!compact &&
+        widget.section != null &&
+        widget.title != null &&
+        widget.titleMenuItems.isEmpty &&
+        widget.titleWidget == null) {
+      return BarItemPresence.title(
+        child: NianTitle(
+          widget.section!,
+          widget.title!,
+          count: widget.sectionCount,
+        ),
+      );
+    }
     return BarItemPresence.title(
       child:
           widget.titleWidget ??
@@ -813,7 +831,7 @@ class ScaffoldState extends State<Scaffold>
       isCompact: isCompact,
       // FloatingHeader applies its own opacity. Transparent black would
       // otherwise become a dark scrim even on light pages.
-      backgroundColor: widget.backgroundColor?.a == 0
+      backgroundColor: widget.section != null || widget.backgroundColor?.a == 0
           ? AetherGlassPalette.of(context).canvasBase
           : widget.backgroundColor,
       loading: _loadingNotifier,
@@ -912,7 +930,8 @@ class ScaffoldState extends State<Scaffold>
     final keywords = widget.keywords;
     final header = widget.header;
     final docked = form.dockedSearch;
-    return PrismScaffold(
+    final sky = widget.section != null && !form.isCompact;
+    final page = PrismScaffold(
       bar: _buildAppBar(backAction, form),
       body: SortModeScope(sorting: _sorting, child: widget.body),
       headerListenable: keywords,
@@ -932,8 +951,9 @@ class ScaffoldState extends State<Scaffold>
       footActions: form.pop?.atFoot == true
           ? _buildFootActions(widget.confirmationAction!)
           : null,
-      backgroundColor: widget.backgroundColor,
+      backgroundColor: sky ? Colors.transparent : widget.backgroundColor,
       resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
     );
+    return sky ? NianSurfaces(child: NianBackdrop(child: page)) : page;
   }
 }

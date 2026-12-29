@@ -201,6 +201,7 @@ class ProxyCard extends ConsumerWidget {
           child: AetherGlassCard(
             radius: AetherRadius.tile,
             active: inUse,
+            sky: inUse,
             padding: EdgeInsets.zero,
             child: Card(
               key: key,
@@ -409,13 +410,7 @@ class _DelayTextState extends ConsumerState<_DelayText> {
                               spacing: 4,
                               children: [
                                 if (delay > 0)
-                                  DecoratedBox(
-                                    decoration: ShapeDecoration(
-                                      color: color,
-                                      shape: AppShape.circle,
-                                    ),
-                                    child: const SizedBox.square(dimension: 5),
-                                  ),
+                                  _DelayBars(delay: delay, color: color),
                                 Text(
                                   delay > 0
                                       ? '$delay ms'
@@ -442,6 +437,38 @@ class _DelayTextState extends ConsumerState<_DelayText> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A shape cue for latency, in addition to the measured value and its color.
+class _DelayBars extends StatelessWidget {
+  const _DelayBars({required this.delay, required this.color});
+  final int delay;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final bars = delay < 150
+        ? 3
+        : delay < 600
+        ? 2
+        : 1;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 1.5,
+      children: [
+        for (var i = 0; i < 3; i++)
+          Container(
+            width: 2.5,
+            height: 4.0 + 3 * i,
+            decoration: ShapeDecoration(
+              color: i < bars ? color : color.withValues(alpha: .2),
+              shape: AppShape.full,
+            ),
+          ),
+      ],
     );
   }
 }

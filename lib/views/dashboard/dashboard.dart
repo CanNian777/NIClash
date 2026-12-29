@@ -575,7 +575,9 @@ class _WindowsDashboard extends StatelessWidget {
             children: [
               pair(
                 top,
-                const _OnScreen(child: CurrentOutboundCard(panoramic: true)),
+                _OnScreen(
+                  child: CurrentOutboundCard(panoramic: true, showGroup: !live),
+                ),
                 const NetworkControlCard(),
               ),
               SizedBox(height: gap),
@@ -664,6 +666,14 @@ class _MobileDashboard extends ConsumerWidget {
                 onDone: onDone,
               );
             }
+            // Join only adjacent cards. The editor always sees the actual
+            // saved list, including a moved or removed mode picker.
+            final joinAt = widgets.indexOf(DashboardWidget.currentOutbound);
+            final joinMode =
+                platform == SupportPlatform.Android &&
+                joinAt >= 0 &&
+                joinAt + 1 < widgets.length &&
+                widgets[joinAt + 1] == DashboardWidget.outboundMode;
             return SliverPadding(
               padding: EdgeInsets.fromLTRB(side, top, side, bottom),
               // A lazy list estimates the cards it has not laid out from the
@@ -673,13 +683,18 @@ class _MobileDashboard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: gap,
                   children: [
-                    for (final widget in widgets)
-                      _OnScreen(
-                        child: RepaintBoundary(
-                          key: cardKeyOf(widget),
-                          child: widget.card,
+                    for (final (index, widget) in widgets.indexed)
+                      if (!joinMode || index != joinAt + 1)
+                        _OnScreen(
+                          child: RepaintBoundary(
+                            key: cardKeyOf(widget),
+                            child: joinMode && index == joinAt
+                                ? const CurrentOutboundCard(
+                                    modeBar: OutboundModeCard(embedded: true),
+                                  )
+                                : widget.card,
+                          ),
                         ),
-                      ),
                   ],
                 ),
               ),
